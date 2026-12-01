@@ -317,6 +317,9 @@ fun MainScreen(
 
     // 프로필 시트의 로그아웃. 설정 화면과 같은 확인 창·같은 진행 표시를 쓴다.
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    // 미션 뱃지 시트. 프로필 시트의 "미션 뱃지" 줄에서 연다 (프로필을 닫고 바꿔 띄운다)
+    var showBadgeSheet by remember { mutableStateOf(false) }
+    val missionBoard by mainViewModel.missionBoard.collectAsState()
     val isLoggingOut by mainViewModel.isLoggingOut.collectAsState()
     val context = LocalContext.current
     if (showLogoutConfirm) {
@@ -694,6 +697,17 @@ fun MainScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(14.dp))
+                        // 미션 뱃지는 "내가 어디까지 왔는지"라 프로필에 붙인다. 이름·사진과 함께 캡처되어
+                        // 7일 챌린지 인증에도 바로 쓸 수 있다
+                        MissionProfileRow(
+                            board = missionBoard,
+                            onClick = {
+                                showSheet = false
+                                showBadgeSheet = true
+                            }
+                        )
+
                         Spacer(modifier = Modifier.height(16.dp))
                         // 로그아웃은 설정 화면에도 있지만, 프로필을 열어 "내가 누구인지" 본 자리에서
                         // 바로 나갈 수 있어야 한다. 실수로 눌러도 확인 창이 한 번 더 막는다.
@@ -710,6 +724,14 @@ fun MainScreen(
                     }
                 }
             }
+        }
+
+        if (showBadgeSheet) {
+            MissionBadgeSheet(
+                board = missionBoard,
+                userName = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName,
+                onDismiss = { showBadgeSheet = false }
+            )
         }
 
         // 로그아웃 진행 표시. 로컬 기록을 지우는 동안 뒤를 누르지 못하게 덮는다 (설정 화면과 같은 부품)
