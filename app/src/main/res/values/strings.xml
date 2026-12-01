@@ -610,4 +610,42 @@
     <string name="ai_ask_q_weight_1">Why has my weight stalled?</string>
     <string name="ai_ask_q_weight_2">Is my rate of loss normal?</string>
     <string name="ai_ask_q_weight_3">What will my weight do this week?</string>
+
+    <!-- Mission badges (profile sheet → badge sheet) -->
+    <string name="mission_sheet_title">Mission badges</string>
+    <string name="mission_progress_count">%1$d / %2$d earned</string>
+    <string name="mission_profile_summary">%1$d/%2$d earned · %3$d-day streak</string>
+    <string name="mission_streak_label">Settlement streak</string>
+    <string name="mission_streak_days">%1$d days</string>
+    <string name="mission_date_range">%1$s ~ %2$s</string>
+    <string name="mission_streak_best">Best %1$d days · %2$d days settled</string>
+    <string name="mission_streak_hint_today">Settle today to make it %1$d</string>
+    <string name="mission_streak_hint_start">Settle today to start a streak</string>
+    <string name="mission_badge_progress">%1$d / %2$d</string>
+    <string name="mission_achieved_on">Earned on</string>
+    <string name="mission_progress_label">Progress</string>
+    <string name="mission_first_record_title">First settlement</string>
+    <string name="mission_first_record_desc">You settled a day for the first time.</string>
+    <string name="mission_streak_3_title">3-day streak</string>
+    <string name="mission_streak_3_desc">Settled 3 days in a row.</string>
+    <string name="mission_streak_7_title">7-day streak</string>
+    <string name="mission_streak_7_desc">Settled 7 days in a row. A screenshot of this screen works as proof for a 7-day challenge.</string>
+    <string name="mission_streak_30_title">30-day streak</string>
+    <string name="mission_streak_30_desc">Settled 30 days in a row.</string>
+    <string name="mission_total_30_title">30 days settled</string>
+    <string name="mission_total_30_desc">Settled 30 days in total. They do not have to be consecutive.</string>
+    <string name="mission_total_100_title">100 days settled</string>
+    <string name="mission_total_100_desc">Settled 100 days in total.</string>
+    <string name="mission_goal_day_title">Goal day</string>
+    <string name="mission_goal_day_desc">At least one day with net calories at or below -%1$d kcal.</string>
+    <string name="mission_goal_7_title">7 goal days</string>
+    <string name="mission_goal_7_desc">7 days in total with net calories at or below -%1$d kcal.</string>
+    <string name="mission_exercise_7_title">7 workout days</string>
+    <string name="mission_exercise_7_desc">7 settled days in total with a workout logged.</string>
+    <string name="mission_exercise_streak_7_title">7-day workout streak</string>
+    <string name="mission_exercise_streak_7_desc">Settled 7 days in a row with a workout logged each day.</string>
+    <string name="mission_exercise_streak_30_title">30-day workout streak</string>
+    <string name="mission_exercise_streak_30_desc">Settled 30 days in a row with a workout logged each day.</string>
+    <string name="mission_perfect_week_title">Perfect week</string>
+    <string name="mission_perfect_week_desc">Settled all 7 days Mon–Sun with weekly net calories at or below -%2$d kcal. Progress shows days settled this week.</string>
 </resources>
