@@ -64,6 +64,9 @@ import com.youngs.dailynet.util.DailyReminder
 import com.youngs.dailynet.util.MealPhoto
 import com.youngs.dailynet.util.WristDoctorLauncher
 import com.youngs.dailynet.ui.view.getWeekIdentifier
+import com.youngs.dailynet.ui.view.DAILY_GOAL_KCAL
+import com.youngs.dailynet.util.MissionBoard
+import com.youngs.dailynet.util.computeMissionBoard
 import com.youngs.dailynet.widget.TodayWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -1255,6 +1258,17 @@ class MainViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
+
+    // ── 미션 뱃지 ───────────────────────────────────────────────
+    // 뱃지도 저장하지 않고 기록에서 매번 센다 (util/Missions.kt). 기록을 지우면 뱃지도 같이 사라져야 맞다.
+    // 이용권과 같은 이유로 표시 기간 필터와 무관하게 기록 전체를 본다.
+    val missionBoard: StateFlow<MissionBoard> = allDailyRecord
+        .map { computeMissionBoard(it, today, DAILY_GOAL_KCAL) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = MissionBoard.EMPTY
+        )
 
     fun syncPasses() {
         if (currentUserId == null) return
