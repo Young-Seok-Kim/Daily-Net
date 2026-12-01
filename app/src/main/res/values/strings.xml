@@ -646,6 +646,8 @@
     <string name="mission_exercise_streak_7_desc">Settled 7 days in a row with a workout logged each day.</string>
     <string name="mission_exercise_streak_30_title">30-day workout streak</string>
     <string name="mission_exercise_streak_30_desc">Settled 30 days in a row with a workout logged each day.</string>
+    <string name="mission_deficit_week_title">Deficit all week</string>
+    <string name="mission_deficit_week_desc">Settled all 7 days Mon–Sun with net calories at or below 0 every day. Progress shows deficit days this week.</string>
     <string name="mission_perfect_week_title">Perfect week</string>
     <string name="mission_perfect_week_desc">Settled all 7 days Mon–Sun with weekly net calories at or below -%2$d kcal. Progress shows days settled this week.</string>
 </resources>
