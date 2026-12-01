@@ -156,6 +156,25 @@ class MissionsTest {
     }
 
     @Test
+    fun `일주일 내내 적자는 7일 전부 정산하고 매일 0 이하여야 한다`() {
+        // 2026-11-23(월)~29(일) 매일 -100 → 달성 (합계는 -700이라 완벽한 한 주는 아님)
+        val b = computeMissionBoard(run("2026-11-23", 7, net = -100), "2026-12-01")
+        val m = b.of(MissionId.DEFICIT_WEEK)
+        assertTrue(m.achieved)
+        assertEquals("2026-11-29", m.achievedDate)
+        assertEquals("2026-11-23", m.rangeStart)
+        assertFalse(b.of(MissionId.PERFECT_WEEK).achieved)
+
+        // 하루라도 양수면 미달성. 0은 적자로 친다
+        val mixed = run("2026-11-23", 6, net = 0) + rec("2026-11-29", net = 1)
+        assertFalse(computeMissionBoard(mixed, "2026-12-01").of(MissionId.DEFICIT_WEEK).achieved)
+
+        // 이번 주 진행은 적자였던 날 수
+        val now = computeMissionBoard(run("2026-11-30", 2, net = -50), "2026-12-01")
+        assertEquals(2, now.of(MissionId.DEFICIT_WEEK).current)
+    }
+
+    @Test
     fun `오늘 날짜가 틀리면 빈 보드`() {
         val b = computeMissionBoard(run("2026-11-25", 7), "nope")
         assertEquals(0, b.achievedCount)

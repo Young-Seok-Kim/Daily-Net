@@ -58,7 +58,7 @@ import com.youngs.dailynet.util.MissionProgress
  * 7일 챌린지 인증용 캡처로도 그대로 쓸 수 있다.
  */
 
-/** 프로필 시트 안의 진입 줄. "미션 뱃지 · 4/12 달성 · 연속 7일 >" */
+/** 프로필 시트 안의 진입 줄. "미션 뱃지 · 4/13 달성 · 연속 7일 >" */
 @Composable
 fun MissionProfileRow(board: MissionBoard, onClick: () -> Unit) {
     val streakAlive = board.currentStreak > 0
@@ -330,7 +330,7 @@ private fun MissionDetailDialog(progress: MissionProgress, onDismiss: () -> Unit
 
 /**
  * 원 안의 그림. 숫자만 두면 "7"이 세 개(연속·목표·운동)라 구분이 안 됐다.
- * 새싹→불꽃→메달→리본(연속 단계), 달력·트로피(누적), 과녁·체크(목표), 아령·달리기·체조(운동), 반짝임(완벽한 주).
+ * 새싹→불꽃→메달→리본(연속 단계), 달력·트로피(누적), 과녁·체크(목표), 아령·달리기·체조(운동), 하강 화살표(일주일 적자), 반짝임(완벽한 주).
  * 드로어블은 Material Icons 경로를 직접 넣은 것 (res/drawable/ic_badge_*.xml)
  */
 private fun badgeIconRes(id: MissionId): Int = when (id) {
@@ -345,6 +345,7 @@ private fun badgeIconRes(id: MissionId): Int = when (id) {
     MissionId.EXERCISE_7 -> R.drawable.ic_badge_exercise
     MissionId.EXERCISE_STREAK_7 -> R.drawable.ic_badge_exstreak7
     MissionId.EXERCISE_STREAK_30 -> R.drawable.ic_badge_exstreak30
+    MissionId.DEFICIT_WEEK -> R.drawable.ic_badge_deficit_week
     MissionId.PERFECT_WEEK -> R.drawable.ic_badge_week
 }
 
@@ -360,6 +361,7 @@ fun missionTitleRes(id: MissionId): Int = when (id) {
     MissionId.EXERCISE_7 -> R.string.mission_exercise_7_title
     MissionId.EXERCISE_STREAK_7 -> R.string.mission_exercise_streak_7_title
     MissionId.EXERCISE_STREAK_30 -> R.string.mission_exercise_streak_30_title
+    MissionId.DEFICIT_WEEK -> R.string.mission_deficit_week_title
     MissionId.PERFECT_WEEK -> R.string.mission_perfect_week_title
 }
 
@@ -376,6 +378,7 @@ fun missionDescRes(id: MissionId): Int = when (id) {
     MissionId.EXERCISE_7 -> R.string.mission_exercise_7_desc
     MissionId.EXERCISE_STREAK_7 -> R.string.mission_exercise_streak_7_desc
     MissionId.EXERCISE_STREAK_30 -> R.string.mission_exercise_streak_30_desc
+    MissionId.DEFICIT_WEEK -> R.string.mission_deficit_week_desc
     MissionId.PERFECT_WEEK -> R.string.mission_perfect_week_desc
 }
 

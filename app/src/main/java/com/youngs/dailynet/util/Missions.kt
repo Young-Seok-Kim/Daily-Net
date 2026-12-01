@@ -37,6 +37,8 @@ enum class MissionId(val target: Int) {
     EXERCISE_STREAK_7(7),
     /** 30일 연속 운동 */
     EXERCISE_STREAK_30(30),
+    /** 일주일 내내 적자 — 월~일 7일 모두 정산하고 매일 순칼로리가 0 이하 */
+    DEFICIT_WEEK(7),
     /** 완벽한 한 주 — 월~일 7일 모두 정산하고 주간 순칼로리 합이 목표(-500×7) 이하 */
     PERFECT_WEEK(7)
 }
@@ -182,6 +184,15 @@ fun computeMissionBoard(
             days.size == 7 && days.sumOf { byDate.getValue(it).netCalories } <= -goalKcal * 7
         }
     val thisWeekDays = weeks[mondayOf(todayDate)]?.size ?: 0
+
+    // ── 일주일 내내 적자: 월~일 7일 전부 정산 + 매일 net ≤ 0 (0은 적자 쪽, 앱 전체 규칙) ──
+    val deficitWeek = weeks.entries
+        .sortedBy { it.key }
+        .firstOrNull { (_, days) -> days.size == 7 && days.all { byDate.getValue(it).netCalories <= 0 } }
+    val thisWeekDeficitDays = weeks[mondayOf(todayDate)]?.count { byDate.getValue(it).netCalories <= 0 } ?: 0
+    val deficitWeekProgress = deficitWeek?.let { (monday, _) ->
+        MissionProgress(MissionId.DEFICIT_WEEK, 7, monday.plusDays(6).toString(), monday.toString())
+    } ?: MissionProgress(MissionId.DEFICIT_WEEK, thisWeekDeficitDays)
     val perfectWeekProgress = perfectWeek?.let { (monday, _) ->
         MissionProgress(MissionId.PERFECT_WEEK, 7, monday.plusDays(6).toString(), monday.toString())
     } ?: MissionProgress(MissionId.PERFECT_WEEK, thisWeekDays)
@@ -194,6 +205,7 @@ fun computeMissionBoard(
             MissionId.GOAL_DAY, MissionId.GOAL_7 -> countMission(id, goalDays)
             MissionId.EXERCISE_7 -> countMission(id, exerciseDays)
             MissionId.EXERCISE_STREAK_7, MissionId.EXERCISE_STREAK_30 -> streakMission(id, exerciseRuns)
+            MissionId.DEFICIT_WEEK -> deficitWeekProgress
             MissionId.PERFECT_WEEK -> perfectWeekProgress
         }
     }
