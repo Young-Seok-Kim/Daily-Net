@@ -1,9 +1,12 @@
 package com.youngs.dailynet
 
 import com.youngs.dailynet.data.local.entity.FavoriteItemEntity
+import com.youngs.dailynet.data.local.entity.FavoriteItemEntity.Companion.KIND_EXERCISE
 import com.youngs.dailynet.data.local.entity.FavoriteItemEntity.Companion.KIND_MEAL
 import com.youngs.dailynet.util.FavoriteRank
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -100,5 +103,36 @@ class FavoriteRankTest {
     fun `쉼표로 나눌 때 빈 조각은 버린다`() {
         assertEquals(listOf("김치찌개", "현미밥"), FavoriteRank.splitItems(" 김치찌개 ,, 현미밥, "))
         assertEquals(emptyList<String>(), FavoriteRank.splitItems("  "))
+    }
+
+    @Test
+    fun `걸음 항목 판정 - 걸음 수 꼴과 걷기만 가리키는 말`() {
+        assertTrue(FavoriteRank.isStepItem("걸음 6199보"))
+        assertTrue(FavoriteRank.isStepItem("Walking 6,199 steps"))
+        assertTrue(FavoriteRank.isStepItem("도보"))
+        assertTrue(FavoriteRank.isStepItem(" 걷기 "))
+        assertTrue(FavoriteRank.isStepItem("Walking"))
+
+        // 시간을 적은 걷기는 운동이다. 러닝·스쿼트 같은 일반 운동도 걸러지면 안 된다
+        assertFalse(FavoriteRank.isStepItem("걷기 30분"))
+        assertFalse(FavoriteRank.isStepItem("러닝 5km"))
+        assertFalse(FavoriteRank.isStepItem("스쿼트 100개"))
+        assertFalse(FavoriteRank.isStepItem("보행기 30분"))
+        assertFalse(FavoriteRank.isStepItem(""))
+    }
+
+    @Test
+    fun `운동 즐겨찾기에서 걸음 항목은 빼고, 식사 쪽은 건드리지 않는다`() {
+        val exercises = listOf(
+            FavoriteItemEntity(kind = KIND_EXERCISE, text = "도보", useCount = 20),
+            FavoriteItemEntity(kind = KIND_EXERCISE, text = "걸음 6199보", useCount = 1),
+            FavoriteItemEntity(kind = KIND_EXERCISE, text = "러닝 30분", useCount = 3)
+        )
+        assertEquals(listOf("러닝 30분"), FavoriteRank.rankForField(exercises, "exercise").map { it.text })
+        assertEquals(listOf("러닝 30분"), FavoriteRank.rankOverall(exercises, "exercise").map { it.text })
+
+        // 같은 글자라도 식사 종류면 그대로 둔다 (걸음 판정은 운동에만 적용)
+        val meals = listOf(meal("도보", lunch = 1))
+        assertEquals(listOf("도보"), FavoriteRank.rankForField(meals, "lunch").map { it.text })
     }
 }
