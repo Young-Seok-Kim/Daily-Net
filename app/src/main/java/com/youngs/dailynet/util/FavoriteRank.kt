@@ -10,8 +10,32 @@ object FavoriteRank {
     /** 입력칸 아래 칩 줄에 보여줄 최대 개수. 그 뒤는 "더보기"로 넘긴다 */
     const val CHIP_LIMIT = 8
 
+    /** 걸음 항목의 걸음 수 꼴. `걸음 6199보`, `Walking 6,199 steps`. 서버 exerciseCheck.js의 STEPS와 같은 규칙 */
+    private val STEP_COUNT = Regex("""\d[\d,]*\s*(?:보|steps?)(?![a-z])""", RegexOption.IGNORE_CASE)
+
+    /** 시간·횟수 없이 걷기만 가리키는 말. 운동 칸에 넣어도 걸음수 칸이 이미 세고 있어 쓸 데가 없다 */
+    private val WALK_WORDS = setOf("도보", "걸음", "걷기", "walking", "walk", "steps")
+
     /**
-     * [field] 칸에 보여줄 순서로 정렬한다. 숨긴 항목은 뺀다.
+     * 걸음 항목인지. 운동 즐겨찾기에서 걸러낸다.
+     *
+     * 서버는 그날 걸음 수를 "걸음 6199보" 운동 항목으로 붙여 돌려주고(exerciseCalc.js), 옛 분석은
+     * 모델이 "도보"를 운동 항목으로 넣은 것도 있다. 둘 다 즐겨찾기로 모이면 운동 칸 아래에
+     * "도보" 칩이 서는데, 걸음은 바로 아래 걸음수 칸이 따로 세므로 운동으로 다시 넣을 일이 없다.
+     */
+    fun isStepItem(text: String): Boolean {
+        val name = text.trim()
+        if (name.isEmpty()) return false
+        if (STEP_COUNT.containsMatchIn(name)) return true
+        return name.lowercase() in WALK_WORDS
+    }
+
+    /** 즐겨찾기 화면에서 뺄 항목. 숨긴 것과, 운동이면 걸음 항목 */
+    private fun isShown(item: FavoriteItemEntity): Boolean =
+        !item.hidden && !(item.kind == FavoriteItemEntity.KIND_EXERCISE && isStepItem(item.text))
+
+    /**
+     * [field] 칸에 보여줄 순서로 정렬한다. 숨긴 항목과 운동의 걸음 항목은 뺀다.
      *
      * **그 칸에서** 고정한 항목이 먼저, 그 다음은 **그 칸에서 쓰인 횟수**가 많은 순이다.
      * 점심에서 고정한 것은 아침 칸에서는 고정으로 치지 않는다. 점심 칸에는 점심에
@@ -19,7 +43,7 @@ object FavoriteRank {
      * 그래도 같으면 최근에 쓴 것이 앞이다.
      */
     fun rankForField(items: List<FavoriteItemEntity>, field: String): List<FavoriteItemEntity> =
-        items.filter { !it.hidden }
+        items.filter(::isShown)
             .sortedWith(
                 compareByDescending<FavoriteItemEntity> { it.isPinnedFor(field) }
                     .thenByDescending { it.countFor(field) }
@@ -30,7 +54,7 @@ object FavoriteRank {
 
     /** 시트의 "전체" 탭 순서. [field] 칸에서 고정한 것이 먼저, 그 다음은 끼니를 가리지 않고 많이 쓴 순 */
     fun rankOverall(items: List<FavoriteItemEntity>, field: String): List<FavoriteItemEntity> =
-        items.filter { !it.hidden }
+        items.filter(::isShown)
             .sortedWith(
                 compareByDescending<FavoriteItemEntity> { it.isPinnedFor(field) }
                     .thenByDescending { it.useCount }
