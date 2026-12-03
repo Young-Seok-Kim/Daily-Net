@@ -73,6 +73,8 @@ class FavoriteRepository @Inject constructor(
         for (item in items) {
             val name = item.name.trim()
             if (name.isEmpty() || !seen.add(name.lowercase())) continue
+            // 서버가 붙인 "걸음 6199보"나 모델이 넣은 "도보"는 운동 즐겨찾기로 모으지 않는다. 걸음수 칸이 따로 센다
+            if (kind == KIND_EXERCISE && FavoriteRank.isStepItem(name)) continue
             val existing = favoriteDao.get(kind, name) ?: FavoriteItemEntity(kind = kind, text = name)
             favoriteDao.upsert(
                 existing.copy(
