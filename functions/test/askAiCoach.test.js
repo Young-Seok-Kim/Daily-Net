@@ -46,7 +46,8 @@ const {
     WEIGHT_POINTS_MAX,
     INBODY_MAX,
     FIND_MAX,
-    FIND_DAYS_BACK
+    FIND_DAYS_BACK,
+    generateText
 } = require("../askAiCoach");
 const {
     FREE_FOR_ALL,
@@ -707,5 +708,86 @@ test("AI 질문 횟수", async (t) => {
     await t.test("0에서 환불해도 음수가 되지 않는다", async () => {
         const { writes } = await withFakeDb({ aiAskCount: 0, aiAskDate: today }, () => refundAiAsk("u1"));
         assert.deepEqual(writes, []);
+    });
+});
+
+/**
+ * 글 답변(generateText)의 재시도 규칙.
+ *
+ * JSON이 아니라 글을 받는 경로라 gemini.js와 별도 루프를 쓴다. 규칙이 갈라지면 AI 질문만
+ * 429에 두 번씩 붙들려 실패한다 — analyzeDiet이 겪은 것과 같은 사고다 (gemini.js 주석 참고).
+ */
+function fakeTextModel(texts) {
+    const requests = [];
+    return {
+        requests,
+        async generateContent() {
+            requests.push(true);
+            const text = texts[Math.min(requests.length - 1, texts.length - 1)];
+            if (text instanceof Error) throw text;
+            return { response: { text: () => text } };
+        }
+    };
+}
+
+function httpError(status, message) {
+    const error = new Error(`[GoogleGenerativeAI Error]: Error fetching from https://x: ${message}`);
+    error.status = status;
+    return error;
+}
+
+test("글 답변 재시도", async (t) => {
+    await t.test("429 한 번이면 원래 모델에 다시 묻지 않고 예비 모델로 옮긴다", async () => {
+        const model = fakeTextModel([httpError(429, "[429 Too Many Requests] quota")]);
+        const flash = fakeTextModel(["flash 답변"]);
+        assert.equal(
+            await generateText({ model, fallbackModels: [flash], prompt: "q" }),
+            "flash 답변"
+        );
+        assert.equal(model.requests.length, 1, "한도에 걸린 모델을 두 번 붙들지 않는다");
+        assert.equal(flash.requests.length, 1);
+    });
+
+    await t.test("옮겨 갈 모델이 없으면 429도 다시 묻는다", async () => {
+        // 분당 한도는 잠깐 기다리면 풀린다. 마지막 모델에서는 재시도가 유일한 수단이다.
+        const model = fakeTextModel([httpError(429, "[429 Too Many Requests] quota"), "답변"]);
+        assert.equal(await generateText({ model, prompt: "q", maxRetries: 2 }), "답변");
+        assert.equal(model.requests.length, 2);
+    });
+
+    await t.test("503은 3.5처럼 두 번 세고 갈아탄다", async () => {
+        // 과부하는 한 번은 잡음일 수 있다. 429와 달리 두 번을 기다린다.
+        const overloaded = httpError(503, "[503 Service Unavailable] high demand");
+        const model = fakeTextModel([overloaded, overloaded, "원래 모델 답변"]);
+        const flash = fakeTextModel(["flash 답변"]);
+        assert.equal(
+            await generateText({ model, fallbackModels: [flash], prompt: "q" }),
+            "flash 답변"
+        );
+        assert.equal(model.requests.length, 2);
+        assert.equal(flash.requests.length, 1);
+    });
+
+    await t.test("예비 모델이 400으로 거부하면 그 모델만 건너뛴다", async () => {
+        // 모델마다 받는 thinking 설정이 달라 예비 모델 하나가 INVALID_ARGUMENT를 낼 수 있다.
+        // 그 하나 때문에 유료 키까지 못 물어보고 죽으면 안 된다 (gemini.js 주석 참고).
+        const model = fakeTextModel([httpError(429, "[429 Too Many Requests] quota")]);
+        const broken = fakeTextModel([httpError(400, "[400 Bad Request] INVALID_ARGUMENT")]);
+        const good = fakeTextModel(["유료 답변"]);
+        assert.equal(
+            await generateText({ model, fallbackModels: [broken, good], prompt: "q" }),
+            "유료 답변"
+        );
+        assert.equal(broken.requests.length, 1);
+        assert.equal(good.requests.length, 1);
+    });
+
+    await t.test("다시 물어도 소용없는 에러는 즉시 던진다", async () => {
+        const model = fakeTextModel([httpError(400, "[400 Bad Request] INVALID_ARGUMENT")]);
+        await assert.rejects(
+            generateText({ model, fallbackModels: [fakeTextModel(["x"])], prompt: "q", maxRetries: 3 }),
+            /INVALID_ARGUMENT/
+        );
+        assert.equal(model.requests.length, 1);
     });
 });

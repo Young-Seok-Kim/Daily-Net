@@ -18,7 +18,7 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { rejectNonAppRequest } = require("./requestGuard");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { LABELS, resolveLang } = require("./labels");
-const { retryReason, paidModel } = require("./gemini");
+const { retryReason, paidModel, freeFallbackModels, QUOTA_REASON } = require("./gemini");
 const { verifyUser, reserveAiAsk, refundAiAsk, withTimeout, QUOTA_TIMEOUT_MS } = require("./quota");
 const { normalizeAiContext, aiContextPromptBlock } = require("./aiContext");
 const admin = require("firebase-admin");
@@ -790,8 +790,25 @@ async function generateText({ model, fallbackModels = [], prompt, attemptTimeout
         } catch (error) {
             lastError = error;
             const reason = retryReason(error);
-            // 키·모델명·요청이 틀린 것은 몇 번을 물어도 같다
-            if (!reason) throw error;
+            // 키·모델명·요청이 틀린 것은 몇 번을 물어도 같다. 다만 예비 모델이 거부한 것이면
+            // 그 모델만 안 맞는 것이므로, 뒤에 더 남아 있으면 건너뛴다 (gemini.js 주석 참고)
+            if (!reason) {
+                if (stage > 0 && stage < chain.length - 1) {
+                    console.warn(`[askAiCoach] 예비 모델 ${stage}단계가 거부됨 - 다음 모델로 건너뜀 (${error?.message || error})`);
+                    stage++;
+                    overloads = 0;
+                    continue;
+                }
+                throw error;
+            }
+            // 429 한도는 기다려도 풀리지 않는다 — 예비 모델이 남아 있으면 첫 429에서 바로 옮긴다.
+            // (빈 응답·503·무응답은 기존처럼 두 번까지 세고 갈아탄다. gemini.js 주석 참고)
+            if (reason === QUOTA_REASON && stage < chain.length - 1) {
+                stage++;
+                overloads = 0;
+                console.warn(`[askAiCoach] ${reason} - 기다리지 않고 바로 예비 모델 ${stage}단계로 갈아탐`);
+                continue;
+            }
             if (/과부하|한도|응답 없음/.test(reason)) overloads++;
             if (stage < chain.length - 1 && overloads >= fallbackAfter) {
                 stage++;
@@ -860,8 +877,9 @@ const askAiCoach = onRequest({
             thinkingConfig: { thinkingLevel: "minimal" }
         };
         const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite", generationConfig });
+        // 그다음은 3.5-flash → 3.8-flash → 2.5-flash-lite 순, 마지막이 유료 키 (gemini.js freeFallbackModels 참고)
         const fallbackModels = [
-            genAI.getGenerativeModel({ model: "gemini-3.5-flash", generationConfig }),
+            ...freeFallbackModels(genAI, generationConfig),
             paidModel("gemini-3.5-flash-lite", generationConfig)
         ];
 

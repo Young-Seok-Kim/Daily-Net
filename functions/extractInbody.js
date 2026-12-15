@@ -5,7 +5,7 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { rejectNonAppRequest } = require("./requestGuard");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { LABELS, resolveLang } = require("./labels");
-const { generateAndParse, paidModel, PHOTO_RETRY_OPTIONS } = require("./gemini");
+const { generateAndParse, paidModel, freeFallbackModels, PHOTO_RETRY_OPTIONS } = require("./gemini");
 const { verifyUser, reservePhoto, refundPhoto } = require("./quota");
 const { normalizeInbody } = require("./inbody");
 
@@ -62,8 +62,10 @@ exports.extractInbody = onRequest({
             thinkingConfig: { thinkingLevel: "minimal" }
         };
         const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite", generationConfig });
+        // lite가 503을 연달아 돌려줄 때만 차례로 쓰는 예비 모델 (analyzeDiet.js 주석 참고)
+        // 그다음은 3.5-flash → 3.8-flash → 2.5-flash-lite 순, 마지막이 유료 키 (gemini.js freeFallbackModels 참고)
         const fallbackModels = [
-            genAI.getGenerativeModel({ model: "gemini-3.5-flash", generationConfig }),
+            ...freeFallbackModels(genAI, generationConfig),
             paidModel("gemini-3.5-flash-lite", generationConfig)
         ];
 

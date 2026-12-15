@@ -95,6 +95,65 @@ const FALLBACK_AFTER_OVERLOADS = 2;
 const PHOTO_RETRY_OPTIONS = Object.freeze({ attemptTimeoutMs: 15000, totalBudgetMs: 48000 });
 
 /**
+ * 429가 났을 때 `retryReason`이 돌려주는 사유. 다른 곳에서 이 값으로 "한도"를 판별한다.
+ * 문자열을 여기저기 베껴 쓰면 한쪽만 고쳤을 때 조용히 안 맞는다.
+ */
+const QUOTA_REASON = "429 호출 한도";
+
+/**
+ * 2.5 계열이 받는 모양으로 바꾼다. thinking만 끄고 나머지는 그대로.
+ *
+ * 2.5는 `thinkingConfig: { thinkingLevel }`을 모른다. 그대로 넘기면 400 INVALID_ARGUMENT로
+ * 죽는다 — 3.x로 올릴 때 `thinkingBudget`을 넘겨 겪은 것의 **반대 방향**이다.
+ * (2.5 시절 설정은 `thinkingConfig: { thinkingBudget: 0 }`이었다. b3b40e0 이전 커밋 참고)
+ *
+ * 나머지(responseMimeType·temperature·maxOutputTokens)는 그대로 들고 간다. 설정을 통째로
+ * 덮어쓰면 JSON 모드가 꺼져 응답이 글자로 와 파싱에서 깨진다.
+ * 원본 객체는 건드리지 않는다 — 3.x 모델들이 그 객체를 같이 들고 있다.
+ */
+function generationConfig25(generationConfig = {}) {
+    const { thinkingConfig, ...rest } = generationConfig;
+    return { ...rest, thinkingConfig: { thinkingBudget: 0 } };
+}
+
+/**
+ * 3.x 모델 중 `minimal`을 안 받는 모델에 쓸 설정.
+ *
+ * gemini-3.8-flash는 사고 수준이 low·medium·high뿐이고 `minimal`은 400으로 거부한다
+ * (Gemini 문서 'thinking' 표). 그중 low가 가장 빠르고 토큰을 적게 쓴다.
+ */
+function generationConfigLowThinking(generationConfig = {}) {
+    const { thinkingConfig, ...rest } = generationConfig;
+    return { ...rest, thinkingConfig: { thinkingLevel: "low" } };
+}
+
+/**
+ * 무료 키로 쓸 예비 모델 목록. 앞 모델이 429·503으로 막혔을 때 이 순서로 갈아탄다.
+ *
+ *   1. 3.5-flash      — 무료 한도가 lite보다 작아 평소엔 안 쓴다. lite가 죽은 날의 첫 대안
+ *   2. 3.8-flash      — 다른 세대·다른 한도. `minimal`을 안 받아 low로 묻는다
+ *   3. 2.5-flash-lite — 마지막 무료 카드. 지금도 서비스되는 모델이고 한도가 따로 잡힌다
+ *
+ * 왜 늘렸나: 2026-12, 3.5-flash-lite가 503을 돌려주는 동안 3.5-flash가 하루 20회 한도로 429가 나
+ * 분석이 통째로 실패했다. 예비 모델이 유료 키 하나뿐이라 무료로 넘어갈 곳이 없었다.
+ * 한도는 모델마다 따로 잡히므로(RPM·RPD 모두), 다른 모델을 하나 더 두면 그 날에도 살아난다.
+ *
+ * **2.5-flash는 넣지 않는다.** 지금은 폐기(deprecated)돼 요청이 3.5-flash-lite로 자동 라우팅된다.
+ * 그러면 이미 한도에 걸린 그 모델을 한 번 더 묻는 셈이고(얻는 게 없다), 2.5용 thinkingBudget을
+ * 받는 3.x 모델에 넘기면 400이 날 수도 있다. 2.5-flash-lite는 폐기되지 않아 그대로 둔다.
+ * 3.5-flash도 문서상 3.6-flash로 라우팅되지만, 지금 동작하는 설정 그대로라 그대로 둔다.
+ *
+ * 유료 키 모델은 여기 넣지 않는다. 부르는 쪽이 마지막에 붙인다 — 거기까지 온 호출만 요금이 나간다.
+ */
+function freeFallbackModels(genAI, generationConfig) {
+    return [
+        genAI.getGenerativeModel({ model: "gemini-3.5-flash", generationConfig }),
+        genAI.getGenerativeModel({ model: "gemini-3.8-flash", generationConfig: generationConfigLowThinking(generationConfig) }),
+        genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite", generationConfig: generationConfig25(generationConfig) })
+    ];
+}
+
+/**
  * 유료 키로 만든 모델. 시크릿 GEMINI_API_KEY_PAID가 비어 있으면 null.
  *
  * 무료 키가 과부하·한도로 연달아 튕길 때 **마지막 예비**로만 쓴다. 여기까지 온 호출만 요금이 나가므로
@@ -212,7 +271,7 @@ function retryReason(error) {
         ? error.status
         : Number((msg.match(/\[(\d{3})\s/) || [])[1]) || 0;
 
-    if (status === 429) return "429 호출 한도";
+    if (status === 429) return QUOTA_REASON;
     if (status >= 500) return `${status} 과부하`;
     if (status >= 400) return null;
 
@@ -317,12 +376,42 @@ async function generateAndParse(model, prompt, options = {}) {
                 overloads = 0;
             }
 
-            // 다시 물어도 소용없는 에러(키·모델명·요청이 틀림)는 즉시 종료
-            if (!reason) throw error;
+            // 다시 물어도 소용없는 에러(키·모델명·요청이 틀림)는 즉시 종료.
+            //
+            // 단, **예비 모델**이 400·403·404로 거부한 것은 그 모델의 이름·설정·권한이 우리와
+            // 안 맞는 것이다. 그 하나 때문에 뒤에 남은 모델(유료 키 포함)까지 못 물어보고 실패하면
+            // 안 되므로, 뒤에 더 남아 있으면 건너뛴다.
+            // 첫 모델의 거부는 그대로 던진다 — 프롬프트 자체가 틀렸다면 어느 모델에 물어도 같다.
+            // (2026-12: 모델마다 받는 thinking 설정이 달라, 설정이 안 맞는 예비 모델 하나가
+            //  예비 모델 사슬 전체를 끊을 수 있었다. gemini.js generationConfigLowThinking 참고)
+            if (!reason) {
+                if (stage > 0 && stage < chain.length - 1) {
+                    console.warn(`[gemini] 예비 모델 ${stage}단계가 거부됨 - 다음 모델로 건너뜀 (${error?.message || error})`);
+                    stage++;
+                    current = chain[stage];
+                    overloads = 0;
+                    continue;
+                }
+                throw error;
+            }
 
             // 마지막 시도 뒤에는 기다리지 않는다. 다시 물어보지도 않을 거면서
             // 4초를 더 세우면 사용자만 그만큼 늦게 실패를 본다.
             if (i === maxRetries - 1) break;
+
+            // 429(호출 한도)는 기다린다고 풀리지 않는다. 한도는 모델·키마다 따로 잡히므로
+            // 한도에 걸린 모델을 두 번 붙들 이유가 없다 — 예비 모델이 남아 있으면 **첫 429에서** 옮긴다.
+            // (2026-12: 3.5-flash-lite가 503인 동안 3.5-flash가 하루 20회 429로 막혀, 두 번을
+            //  기다리는 사이 예산이 끝나 분석이 통째로 실패했다)
+            // 503·무응답은 한 번은 잡음일 수 있어 기존처럼 두 번까지 센다.
+            // 마지막 모델이면 옮겨 갈 곳이 없으니 아래 백오프 재시도로 간다.
+            if (reason === QUOTA_REASON && stage < chain.length - 1) {
+                stage++;
+                current = chain[stage];
+                overloads = 0;
+                console.warn(`[gemini] ${reason} - 기다리지 않고 바로 예비 모델 ${stage}단계로 갈아탐 (${current.model || "?"}, 남은 예산 ${Math.max(0, deadline - Date.now())}ms)`);
+                continue;
+            }
 
             // 5xx·429·무응답이 연달아 오면 다음 예비 모델로 갈아탄다. 기다리지 않고 바로 묻는다 —
             // 대기는 같은 모델의 과부하가 풀리길 기대하는 것인데, 모델을 바꿨으면 그 이유가 없다.
@@ -369,5 +458,6 @@ async function generateAndParse(model, prompt, options = {}) {
 
 module.exports = {
     safeParseJson, salvageTruncatedJson, generateAndParse, retryReason, paidModel,
+    generationConfig25, generationConfigLowThinking, freeFallbackModels, QUOTA_REASON,
     FIRST_ATTEMPT_TIMEOUT_MS, PHOTO_RETRY_OPTIONS
 };
