@@ -5,7 +5,7 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { rejectNonAppRequest } = require("./requestGuard");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { LABELS, resolveLang } = require("./labels");
-const { generateAndParse, paidModel, FIRST_ATTEMPT_TIMEOUT_MS } = require("./gemini");
+const { generateAndParse, paidModel, freeFallbackModels, FIRST_ATTEMPT_TIMEOUT_MS } = require("./gemini");
 const { recommendedIntake } = require("./nutrition");
 const { normalizeInbody, resolveBmr, inbodyPromptLine } = require("./inbody");
 const { mergeDuplicateItems } = require("./mergeItems");
@@ -110,14 +110,18 @@ exports.analyzeDiet = onRequest({
         };
         // 무료 등급 한도가 2.5-flash는 하루 20회뿐이라 3.5-flash-lite로 옮겼다 (하루 500회).
         // 예전에 뺐던 lite는 2.5-flash-lite였고 이건 그보다 한 세대 위다.
-        // 칼로리 숫자가 흔들리면 "gemini-2.5-flash"로 되돌리고 재배포할 것.
+        // 칼로리 숫자가 흔들리면 모델을 바꿔 재배포할 것. 단 2.5-flash는 2026-12 폐기돼
+        // 3.5-flash-lite로 자동 라우팅되므로 되돌릴 곳이 아니다 (gemini.js freeFallbackModels 참고).
         const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite", generationConfig });
         // lite가 503을 연달아 돌려줄 때만 차례로 쓰는 예비 모델.
         // 2026-09-04 저녁 lite가 "high demand" 503을 40초 내내 돌려줘 6건이 통째로 실패했다.
         //   1. 무료 키의 3.5-flash — 한도가 lite보다 훨씬 작아 평소엔 안 쓴다
-        //   2. 유료 키의 3.5-flash-lite — 여기까지 온 건만 요금이 나간다 (월 몇백 원 수준)
+        //   2. 무료 키의 3.8-flash · 2.5-flash-lite — 3.5가 둘 다 막힌 날의 마지막 무료 카드
+        //      (2026-12: lite 503 + flash 하루 20회 429로 분석이 통째로 실패했다. gemini.js 참고)
+        //      모델마다 받는 thinking 설정이 달라 gemini.js가 모델별로 맞춰 만든다
+        //   3. 유료 키의 3.5-flash-lite — 여기까지 온 건만 요금이 나간다 (월 몇백 원 수준)
         const fallbackModels = [
-            genAI.getGenerativeModel({ model: "gemini-3.5-flash", generationConfig }),
+            ...freeFallbackModels(genAI, generationConfig),
             paidModel("gemini-3.5-flash-lite", generationConfig)
         ];
 

@@ -7,7 +7,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { safeParseJson, salvageTruncatedJson, generateAndParse, retryReason, PHOTO_RETRY_OPTIONS } = require("../gemini");
+const {
+    safeParseJson, salvageTruncatedJson, generateAndParse, retryReason,
+    generationConfig25, generationConfigLowThinking, freeFallbackModels, PHOTO_RETRY_OPTIONS
+} = require("../gemini");
 const { resolveLang, LABELS } = require("../labels");
 
 test("safeParseJson - 모델이 섞어 보내는 것들을 걷어낸다", async (t) => {
@@ -260,6 +263,54 @@ test("generateAndParse - 호출 자체가 실패했을 때", async (t) => {
         assert.equal(fallbackModel.requests.length, 1);
     });
 
+    await t.test("429는 두 번 세지 않고 첫 번째에서 바로 예비 모델로 옮긴다", async () => {
+        // 2026-12: lite가 503인 동안 flash가 하루 20회 429로 막혔다. 예전 규칙은 429도 두 번을
+        // 기다린 뒤에야 갈아탔고, 그 대기 사이 예산이 끝나 분석이 통째로 실패했다.
+        // 한도는 모델·키마다 따로 잡히므로 걸린 모델에 한 번 더 물을 이유가 없다.
+        const limited = sdkError("[429 Too Many Requests] quota", 429);
+        const model = fakeModel([limited, '{"from":"lite"}']);
+        const fallbackModel = fakeModel(['{"from":"flash"}']);
+        assert.deepEqual(
+            await generateAndParse(model, "p", { maxRetries: 6, fallbackModels: [fallbackModel] }),
+            { from: "flash" }
+        );
+        assert.equal(model.requests.length, 1, "429 한 번이면 원래 모델에 더 묻지 않는다");
+        assert.equal(fallbackModel.requests.length, 1);
+    });
+
+    await t.test("마지막 모델의 429는 기다렸다 다시 묻는다", async () => {
+        // 옮겨 갈 예비 모델이 없으면 같은 모델에 다시 묻는 수밖에 없다.
+        // 분당 한도는 잠깐 기다리면 풀리므로 백오프 재시도를 남겨 둬야 한다.
+        const limited = sdkError("[429 Too Many Requests] quota", 429);
+        const model = fakeModel([limited, '{"ok":1}']);
+        assert.deepEqual(await generateAndParse(model, "p", { maxRetries: 2 }), { ok: 1 });
+        assert.equal(model.requests.length, 2);
+    });
+
+    await t.test("3.5가 둘 다 막혀도 남은 무료 2.5로 살아난다", async () => {
+        // 실제 사고의 순서 그대로: lite 503 두 번 → flash 429 한 번 → 2.5가 답한다.
+        // 유료 키까지 가지 않으니 요금도 안 나간다.
+        const overloaded = sdkError("[503 Service Unavailable] high demand", 503);
+        const limited = sdkError("[429 Too Many Requests] quota", 429);
+        const free = fakeModel([overloaded, overloaded]);
+        const flash = fakeModel([limited]);
+        const twoFiveLite = fakeModel(['{"from":"2.5-lite"}']);
+        const twoFive = fakeModel(['{"from":"2.5-flash"}']);
+        const paid = fakeModel(['{"from":"paid"}']);
+        assert.deepEqual(
+            await generateAndParse(free, "p", {
+                maxRetries: 6,
+                fallbackModels: [flash, twoFiveLite, twoFive, paid]
+            }),
+            { from: "2.5-lite" }
+        );
+        assert.equal(free.requests.length, 2);
+        assert.equal(flash.requests.length, 1, "429는 한 번에서 바로 넘어간다");
+        assert.equal(twoFiveLite.requests.length, 1);
+        assert.equal(twoFive.requests.length, 0, "살아난 뒤엔 더 안 묻는다");
+        assert.equal(paid.requests.length, 0, "무료로 살았으면 요금이 나가지 않는다");
+    });
+
     await t.test("무응답(제한 시간 초과)이 연달아 오면 예비 모델로 갈아탄다", async () => {
         // 2026-10-22 21:02, lite가 에러 한 번 없이 네 번 연달아 매달려 84초 뒤 실패했다.
         // 그동안 예비 모델은 한 번도 묻지 않았다 — 무응답을 과부하 횟수에 안 세고 있었기 때문이다.
@@ -319,6 +370,29 @@ test("generateAndParse - 호출 자체가 실패했을 때", async (t) => {
         );
         assert.equal(model.requests.length, 2);
         assert.equal(fallbackModel.requests.length, 2, "남은 시도를 예비 모델이 이어받는다");
+    });
+
+    await t.test("예비 모델이 400으로 거부하면 그 모델만 건너뛴다", async () => {
+        // 모델마다 받는 thinking 설정이 다르다. 설정이 안 맞는 예비 모델 하나가
+        // 뒤에 남은 모델(유료 키 포함)까지 못 물어보게 만들면 안 된다.
+        const primary = fakeModel([sdkError("[429 Too Many Requests] quota", 429)]);
+        const broken = fakeModel([sdkError("[400 Bad Request] INVALID_ARGUMENT", 400)]);
+        const good = fakeModel(['{"ok":1}']);
+        assert.deepEqual(
+            await generateAndParse(primary, "p", { maxRetries: 6, fallbackModels: [broken, good] }),
+            { ok: 1 }
+        );
+        assert.equal(broken.requests.length, 1);
+        assert.equal(good.requests.length, 1);
+    });
+
+    await t.test("건너뛸 곳이 없으면 그 거부를 던진다", async () => {
+        const primary = fakeModel([sdkError("[429 Too Many Requests] quota", 429)]);
+        const broken = fakeModel([sdkError("[400 Bad Request] INVALID_ARGUMENT", 400)]);
+        await assert.rejects(
+            generateAndParse(primary, "p", { maxRetries: 6, fallbackModels: [broken] }),
+            /INVALID_ARGUMENT/
+        );
     });
 
     await t.test("호출이 실패했을 때는 온도를 올리지 않는다", async () => {
@@ -389,6 +463,76 @@ test("generateAndParse - 호출 자체가 실패했을 때", async (t) => {
             (e) => e instanceof Error && /한 번도 묻지 못함/.test(e.message)
         );
         assert.equal(model.requests.length, 0);
+    });
+});
+
+/**
+ * 무료 예비 모델 목록과 2.5용 generationConfig.
+ *
+ * 목록이 이 함수 하나로 모여 있어, 모델명·순서·설정을 여기서 검증하면 여섯 함수가 같이 지켜진다.
+ */
+test("freeFallbackModels - 무료 예비 모델이 유료 키 앞에 붙는다", async (t) => {
+    const fakeGenAI = {
+        getGenerativeModel: ({ model, generationConfig }) => ({ model, generationConfig })
+    };
+    const config = {
+        responseMimeType: "application/json",
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+        thinkingConfig: { thinkingLevel: "minimal" }
+    };
+    const models = freeFallbackModels(fakeGenAI, config);
+
+    await t.test("순서는 3.5-flash → 3.8-flash → 2.5-flash-lite", () => {
+        // 갈아타는 순서가 계약이다. 한도는 모델마다 따로라, 서로 다른 세대를 하나씩 둔다.
+        assert.deepEqual(models.map((m) => m.model), [
+            "gemini-3.5-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"
+        ]);
+    });
+
+    await t.test("모델마다 받는 thinking 설정이 다르다", () => {
+        // 3.8-flash는 minimal을 400으로 거부한다. 그걸 모르고 넘기면 그 모델만 죽는 게 아니라
+        // 사슬이 끊긴다 — 문서(thinking 표)의 레벨이 low·medium·high뿐이다.
+        assert.deepEqual(models[0].generationConfig.thinkingConfig, { thinkingLevel: "minimal" });
+        assert.deepEqual(models[1].generationConfig.thinkingConfig, { thinkingLevel: "low" });
+        assert.deepEqual(models[2].generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    });
+
+    await t.test("생각만 갈아 끼우고 나머지는 그대로다", () => {
+        // 빠지면 JSON 모드가 꺼져 응답이 글자로 온다.
+        for (const model of models) {
+            assert.equal(model.generationConfig.responseMimeType, "application/json");
+            assert.equal(model.generationConfig.temperature, 0.1);
+            assert.equal(model.generationConfig.maxOutputTokens, 4096);
+        }
+    });
+
+    await t.test("원래 설정을 바꾸지 않는다", () => {
+        // 3.5 모델들이 같은 객체를 들고 있다. 여기서 손대면 3.5 호출이 400으로 죽는다.
+        assert.deepEqual(config.thinkingConfig, { thinkingLevel: "minimal" });
+        assert.equal(config.thinkingBudget, undefined);
+    });
+});
+
+test("generationConfig25 · generationConfigLowThinking - 2.5와 3.8이 아는 모양으로 바꾼다", async (t) => {
+    await t.test("2.5는 thinkingBudget으로 끈다", () => {
+        const before = { responseMimeType: "application/json", temperature: 0, maxOutputTokens: 512 };
+        assert.deepEqual(generationConfig25({ ...before, thinkingConfig: { thinkingLevel: "minimal" } }), {
+            ...before, thinkingConfig: { thinkingBudget: 0 }
+        });
+    });
+
+    await t.test("thinkingConfig가 없어도 사고를 끈 설정을 만든다", () => {
+        // 2.5에서 사고를 안 끄면 답이 늦고 사고 토큰이 출력 한도를 먹는다.
+        assert.deepEqual(generationConfig25({ temperature: 0.3 }), {
+            temperature: 0.3, thinkingConfig: { thinkingBudget: 0 }
+        });
+    });
+
+    await t.test("3.8은 minimal 대신 low를 쓴다", () => {
+        assert.deepEqual(generationConfigLowThinking({ temperature: 0.1, thinkingConfig: { thinkingLevel: "minimal" } }), {
+            temperature: 0.1, thinkingConfig: { thinkingLevel: "low" }
+        });
     });
 });
 
