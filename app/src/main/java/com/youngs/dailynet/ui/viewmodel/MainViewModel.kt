@@ -1365,9 +1365,8 @@ class MainViewModel @Inject constructor(
 
             // 이전 체중은 칸에 채우지 않고 힌트로만 보여준다. 채워 두면 안 잰 날도 잰 기록으로 저장돼
             // 체중 변화가 0으로 나오고, 잘못 적은 값이 다음 날들로 계속 복사된다.
-            _weightHint.value = repository.getLatestWeight(targetDate).takeIf { it > 0f }
-                ?: inbodyRepository.latest()?.weight?.takeIf { it > 0f }
-                ?: initialWeight
+            _weightHint.value = repository.fallbackWeightFor(targetDate, inbodyRepository.latest())
+                .takeIf { it > 0f } ?: initialWeight
 
             if (savedDraft != null) {
                 _uiState.value = savedDraft
