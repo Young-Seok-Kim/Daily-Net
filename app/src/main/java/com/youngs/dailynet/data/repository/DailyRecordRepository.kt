@@ -15,6 +15,7 @@ import com.youngs.dailynet.R
 import com.youngs.dailynet.data.network.GeminiManager
 import com.youngs.dailynet.util.AnalysisEdit
 import com.youngs.dailynet.util.Constants
+import com.youngs.dailynet.util.saveLocalFirst
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -36,6 +37,9 @@ class DailyRecordRepository @Inject constructor(
         private set
 
     private val PAGE_SIZE = 7L
+
+    /** 저장할 때 서버 응답을 기다리는 최대 시간. 넘기면 Firestore 대기열에 맡긴다 ([saveRecord]) */
+    private val SERVER_ACK_TIMEOUT_MS = 5_000L
 
     private val userDailyRecordCollection
         get() = firestore.collection("users")
@@ -230,10 +234,23 @@ class DailyRecordRepository @Inject constructor(
     /**
      * 기록을 Firestore와 Room에 그대로 저장한다.
      * 분석 결과 저장과, 사용자가 리포트의 kcal을 고쳤을 때 둘 다 여기로 온다.
+     *
+     * Room에 먼저 쓰고 [onLocalSaved]를 부른다. Firestore의 set()은 오프라인이면 다시 연결될 때까지
+     * 끝나지 않아서, 서버를 먼저 기다리면 화면도 그동안 멈춘다. set()을 부른 순간 쓰기는 기기의
+     * 대기열에 남아 연결되면 올라가므로, [SERVER_ACK_TIMEOUT_MS]까지만 기다린다.
+     * 그 안에 서버가 거절하면 Room을 되돌리고 예외를 던진다.
      */
-    suspend fun saveRecord(record: DailyRecordModel) {
-        userDailyRecordCollection.document(record.date).set(record).await()
-        dailyRecordDao.insertOrUpdate(record)
+    suspend fun saveRecord(record: DailyRecordModel, onLocalSaved: () -> Unit = {}) {
+        val serverDoc = userDailyRecordCollection.document(record.date)
+        saveLocalFirst(
+            value = record,
+            timeoutMs = SERVER_ACK_TIMEOUT_MS,
+            readLocal = { dailyRecordDao.getDailyRecordByDate(record.date) },
+            writeLocal = { dailyRecordDao.insertOrUpdate(it) },
+            deleteLocal = { dailyRecordDao.deleteByDate(record.date) },
+            writeServer = { serverDoc.set(record).await() },
+            onLocalSaved = onLocalSaved
+        )
     }
 
     suspend fun getDailyRecordByDate(date: String): DailyRecordModel? {
