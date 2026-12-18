@@ -1,5 +1,10 @@
 package com.youngs.dailynet.ui.view
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -355,18 +360,21 @@ fun DailyRecordScreen(
     }
 
     var weightInput by remember { mutableStateOf("") }
+    val weightHint by mainViewModel.weightHint.collectAsState()
+    val weightHintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val weightHintTransformation = remember(weightHint, weightHintColor) {
+        EmptyHintTransformation(if (weightHint > 0f) formatWeight(weightHint) else "", weightHintColor)
+    }
 
     // 걸음수 입력창 표시값 (0이면 빈칸)
     val stepsText = if (uiState.steps > 0) uiState.steps.toString() else ""
 
     LaunchedEffect(uiState.weight) {
-        // 사용자가 타이핑 중인 게 아니고, DB 등에서 가져온 값이 0이 아닐 때만 텍스트 입력창 초기화
+        // 칸의 글자가 이미 같은 값이면 사용자가 치는 중인 것이니 건드리지 않는다.
+        // 덮어쓰면 "92."의 점이 사라져, 빠르게 친 92.2가 922가 된다.
+        if ((weightInput.toFloatOrNull() ?: 0f) == uiState.weight) return@LaunchedEffect
         if (uiState.weight > 0f) {
-            weightInput = if (uiState.weight % 1f == 0f) {
-                uiState.weight.toInt().toString()
-            } else {
-                uiState.weight.toString()
-            }
+            weightInput = formatWeight(uiState.weight)
         } else if (uiState.weight == 0f) {
             weightInput = ""
         }
@@ -671,7 +679,12 @@ fun DailyRecordScreen(
                         }
                     },
                     label = { Text(stringResource(R.string.weight_label)) },
-                    placeholder = { Text(stringResource(R.string.weight_placeholder)) },
+                    // 이전 체중이 있으면 그 숫자가 힌트로 보이므로 예시 문구는 없을 때만
+                    placeholder = if (weightHint > 0f) null else {
+                        { Text(stringResource(R.string.weight_placeholder)) }
+                    },
+                    trailingIcon = { Text("kg", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    visualTransformation = weightHintTransformation,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
@@ -1062,4 +1075,30 @@ private fun AnimatedAnalyzingText() {
         text = stringResource(R.string.analyzing_inline) + dots,
         style = MaterialTheme.typography.titleMedium
     )
+}
+
+/** 55.0 → "55", 55.3 → "55.3" */
+private fun formatWeight(kg: Float): String =
+    if (kg % 1f == 0f) kg.toInt().toString() else kg.toString()
+
+/**
+ * 칸이 비었을 때 [hint]를 흐린 글씨로 보여준다. 실제 값은 빈칸 그대로다.
+ * placeholder는 라벨이 있으면 칸을 눌러야만 보여서, 누르지 않아도 보이도록 이쪽을 쓴다.
+ */
+private class EmptyHintTransformation(
+    private val hint: String,
+    private val color: Color
+) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (text.isNotEmpty() || hint.isEmpty()) {
+            return TransformedText(text, OffsetMapping.Identity)
+        }
+        val shown = AnnotatedString(hint, SpanStyle(color = color))
+        // 힌트 안으로는 커서가 들어갈 수 없다
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = 0
+            override fun transformedToOriginal(offset: Int) = 0
+        }
+        return TransformedText(shown, mapping)
+    }
 }

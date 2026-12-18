@@ -747,7 +747,9 @@ class MainViewModel @Inject constructor(
     private val _isLoggingOut = MutableStateFlow(false)
     val isLoggingOut = _isLoggingOut.asStateFlow() // 외부에서는 읽기만 가능
 
-    var cachedWeight: Float = 0f
+    /** 체중 칸이 비었을 때 회색으로 보여줄 체중. 안 적으면 이 값으로 계산하고, 기록에는 남기지 않는다. 0이면 없음 */
+    private val _weightHint = MutableStateFlow(0f)
+    val weightHint = _weightHint.asStateFlow()
 
     fun setGender(isMale: Boolean) {
         _isMale.value = isMale
@@ -1359,30 +1361,22 @@ class MainViewModel @Inject constructor(
             _shouldStreamResult.value = false
 
             val savedDraft = repository.getDailyRecordByDate(targetDate)
-            // 이 날짜 전에 적은 체중이 없으면(가입 직후 첫 정산) 프로필에 넣은 초기 체중을 쓴다.
-            // 프로필 저장 직후 uiState에 넣어 두긴 하지만, 입력 화면을 열 때 여기서 다시 채우므로
-            // 여기서도 같은 값으로 떨어지지 않으면 첫 정산의 체중 칸이 빈칸이 된다.
-            val lastRecordedWeight = repository.getLatestWeight(targetDate).takeIf { it > 0f }
-                ?: userProfileDao.getProfile()?.initialWeight?.takeIf { it > 0f }
-                ?: 0f
+            val initialWeight = userProfileDao.getProfile()?.initialWeight?.takeIf { it > 0f } ?: 0f
+
+            // 이전 체중은 칸에 채우지 않고 힌트로만 보여준다. 채워 두면 안 잰 날도 잰 기록으로 저장돼
+            // 체중 변화가 0으로 나오고, 잘못 적은 값이 다음 날들로 계속 복사된다.
+            _weightHint.value = repository.fallbackWeightFor(targetDate, inbodyRepository.latest())
+                .takeIf { it > 0f } ?: initialWeight
 
             if (savedDraft != null) {
-                if (savedDraft.weight > 0f) {
-                    _uiState.value = savedDraft
-                    cachedWeight = savedDraft.weight
-                } else {
-                    // 💡 [수정] 이전 몸무게를 캐시에 넣음과 동시에, 화면 상태(uiState)에도 카피해서 넣어줍니다!
-                    cachedWeight = lastRecordedWeight
-                    _uiState.value = savedDraft.copy(weight = lastRecordedWeight)
-                }
+                _uiState.value = savedDraft
             } else {
-                if (lastRecordedWeight > 0f) {
-                    cachedWeight = lastRecordedWeight
-                }
+                // 가입 직후 첫 정산에만 시작 몸무게를 채운다. 그래야 추이 그래프에 시작점이 남는다
+                val firstWeight = if (dailyRecordDao.getLatestWeight() != null) 0f else initialWeight
 
                 _uiState.value = DailyRecordModel(
                     date = targetDate,
-                    weight = cachedWeight,
+                    weight = firstWeight,
                     breakfast = "",
                     lunch = "",
                     dinner = "",
@@ -1715,8 +1709,6 @@ class MainViewModel @Inject constructor(
                 _uiState.update { analyzedData.copy(analyzing = false) }
                 // 분석·저장이 끝났으니 지금 값이 새 기준점이다. 이제 AI 질문이 다시 열린다
                 _recordBaseline.value = _uiState.value
-                val savedWeight = _uiState.value.weight
-                cachedWeight = savedWeight
 
                 val checkProfile = userProfileDao.getProfile()
                 Log.d("DB_DEBUG", "수정 직후 강제 재조회 값: ${checkProfile?.todayAnalysisCount}")
@@ -1781,7 +1773,6 @@ class MainViewModel @Inject constructor(
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
         _uiState.value = DailyRecordModel(
             date = today,
-            weight = cachedWeight, // 기존에 저장해 둔 최근 몸무게만 유지
             steps = autoStepsByDate[today] ?: 0, // 이미 읽어둔 오늘 걸음 수는 유지
             breakfast = "",
             lunch = "",

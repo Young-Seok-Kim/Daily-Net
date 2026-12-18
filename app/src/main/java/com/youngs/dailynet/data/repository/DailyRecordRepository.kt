@@ -185,11 +185,9 @@ class DailyRecordRepository @Inject constructor(
         userProfile: UserProfileEntity,
         inbody: InbodyData? = null
     ): AnalysisOutcome {
-        // 그날 체중을 안 적었으면 가장 최근에 적은 체중, 그것도 없으면 인바디 측정 체중.
-        // 프로필의 시작 몸무게는 그 둘이 다 없을 때만 (GeminiManager 참고)
-        val fallbackWeight = dailyRecordDao.getLatestWeight()?.takeIf { it > 0f }
-            ?: inbody?.weight?.takeIf { it > 0f }
-            ?: 0f
+        // 그날 체중을 안 적었으면 계산에만 쓸 체중. 기록(weight)에는 0으로 남겨 잰 날과 구분한다.
+        // 프로필의 시작 몸무게는 이것도 없을 때만 (GeminiManager 참고)
+        val fallbackWeight = fallbackWeightFor(dailyRecordModel.date, inbody)
         val analysisResponse =
             geminiManager.analyzeFoodAndExercise(dailyRecordModel, userProfile, inbody, fallbackWeight)
                 ?: throw Exception(context.getString(R.string.error_server_analysis))
@@ -249,10 +247,17 @@ class DailyRecordRepository @Inject constructor(
             null
         }
     }
-    suspend fun getLatestWeight(targetDate: String): Float {
-        val latestWeight = dailyRecordDao.getLatestWeightBefore(targetDate)
-        return latestWeight ?: 0f
-    }
+
+    /**
+     * [targetDate]에 체중을 안 적었을 때 대신 쓸 체중. 그 날짜 전에 마지막으로 적은 값,
+     * 없으면 인바디 측정 체중, 그것도 없으면 0.
+     * 분석과 입력 화면의 힌트가 같이 써서, 화면에 보인 숫자와 계산에 쓴 숫자가 어긋나지 않는다.
+     */
+    suspend fun fallbackWeightFor(targetDate: String, inbody: InbodyData?): Float =
+        dailyRecordDao.getLatestWeightBefore(targetDate)?.takeIf { it > 0f }
+            ?: inbody?.weight?.takeIf { it > 0f }
+            ?: 0f
+
     suspend fun clearAllLocalData() {
         // Room DB의 모든 테이블 데이터를 삭제합니다.
         appDatabase.clearAllTables()
