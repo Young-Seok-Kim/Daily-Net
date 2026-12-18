@@ -19,7 +19,9 @@ import com.youngs.dailynet.data.local.MIGRATION_14_15
 import com.youngs.dailynet.data.local.MIGRATION_15_16
 import com.youngs.dailynet.data.local.MIGRATION_16_17
 import com.youngs.dailynet.data.local.MIGRATION_17_18
+import com.youngs.dailynet.data.local.MIGRATION_18_19
 import com.youngs.dailynet.data.local.entity.dao.ExercisePassDao
+import com.youngs.dailynet.data.local.entity.dao.GoalDao
 import com.youngs.dailynet.data.local.entity.dao.FavoriteDao
 import com.youngs.dailynet.data.local.entity.dao.InbodyDao
 import com.youngs.dailynet.data.network.DailyNetApiService
@@ -128,7 +130,7 @@ object AppModule {
         )
             // 정의된 마이그레이션이 있으면 데이터를 지우지 않는다.
             // 컬럼을 추가할 때마다 여기에 새 마이그레이션을 등록해야 한다.
-            .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+            .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
             .fallbackToDestructiveMigration() // 마이그레이션이 없는 버전 조합일 때만 초기화
             .build()
     }
@@ -147,6 +149,9 @@ object AppModule {
 
     @Provides
     fun provideExercisePassDao(db: AppDatabase): ExercisePassDao = db.exercisePassDao()
+
+    @Provides
+    fun provideGoalDao(db: AppDatabase): GoalDao = db.goalDao()
 
     @Provides
     @Singleton

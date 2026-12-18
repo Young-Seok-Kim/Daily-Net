@@ -135,6 +135,7 @@ fun DailyRecordScreen(
 ) {
     val uiState by mainViewModel.uiState.collectAsState()
     val passUsages by mainViewModel.passUsages.collectAsState()
+    val goals by mainViewModel.goals.collectAsState()
     val justFinishedAnalysis by mainViewModel.shouldStreamResult.collectAsState()
     val recordLoadToken by mainViewModel.recordLoadToken.collectAsState()
     // 수정했는데 아직 분석/저장을 안 눌렀는지. AI 질문 버튼이 이걸 보고 시트 대신 안내를 띄운다
@@ -210,6 +211,17 @@ fun DailyRecordScreen(
     val favoriteMeals by mainViewModel.favoriteMeals.collectAsState()
     val favoriteExercises by mainViewModel.favoriteExercises.collectAsState()
     var favoriteSheetField by remember { mutableStateOf<String?>(null) }
+
+    // 운동 추천 시트 (운동 칸 아래 "뭐 하지?")
+    var showExerciseSuggest by remember { mutableStateOf(false) }
+    if (showExerciseSuggest) {
+        ExerciseSuggestSheet(
+            mainViewModel = mainViewModel,
+            exercise = uiState.exercise,
+            contextData = remember(uiState, passUsages) { AiAskContext.dailyRecord(uiState, passUsages) },
+            onDismiss = { showExerciseSuggest = false }
+        )
+    }
 
     favoriteSheetField?.let { field ->
         val category = mainViewModel.categoryList.firstOrNull { it.fieldName == field }
@@ -670,6 +682,12 @@ fun DailyRecordScreen(
                     // 아래 AI 버튼(60dp)이 마지막 카드를 가리지 않게 바닥을 띄운다
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
             ) {
+                GoalCheckList(
+                    goals = goals,
+                    date = uiState.date,
+                    onToggle = { goal, done -> mainViewModel.saveGoal(goal.withDone(uiState.date, done)) },
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
                 OutlinedTextField(
                     value = weightInput,
                     onValueChange = { text ->
@@ -754,6 +772,17 @@ fun DailyRecordScreen(
                     // 👣 걸음수 필드는 '운동' 바로 아래에 배치 (오늘이면 자동 기입, 직접 수정도 가능)
                     if (category.fieldName == "exercise") {
                         val isToday = uiState.date == mainViewModel.todayDate
+                        // 지난 날짜에는 두지 않는다. 이제 무엇을 할지 묻는 기능이다
+                        if (isToday && !isReadOnly) {
+                            AssistChip(
+                                onClick = {
+                                    mainViewModel.resetExerciseSuggest()
+                                    showExerciseSuggest = true
+                                },
+                                enabled = !uiState.analyzing,
+                                label = { Text(stringResource(R.string.suggest_open)) }
+                            )
+                        }
                         OutlinedTextField(
                             value = stepsText,
                             onValueChange = { text ->

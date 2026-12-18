@@ -650,4 +650,62 @@
     <string name="mission_deficit_week_desc">Settled all 7 days Mon–Sun with net calories at or below 0 every day. Progress shows deficit days this week.</string>
     <string name="mission_perfect_week_title">Perfect week</string>
     <string name="mission_perfect_week_desc">Settled all 7 days Mon–Sun with weekly net calories at or below -%2$d kcal. Progress shows days settled this week.</string>
+
+    <!-- Goals by date -->
+    <string name="goal_title">Goals by date</string>
+    <string name="settings_goals_subtitle">Set exercise or meal goals for a date or weekday</string>
+    <string name="goal_empty">No goals yet. Add one with the button below.</string>
+    <string name="goal_add">Add goal</string>
+    <string name="goal_edit">Edit goal</string>
+    <string name="goal_kind_exercise">Exercise</string>
+    <string name="goal_kind_meal">Meal</string>
+    <string name="goal_text">Goal</string>
+    <string name="goal_text_hint_exercise">e.g. Kickboxing 60 min</string>
+    <string name="goal_text_hint_meal">e.g. Light dinner</string>
+    <string name="goal_once">One day</string>
+    <string name="goal_repeat">Weekly</string>
+    <string name="goal_date">Date</string>
+    <string name="goal_start_date">Start date</string>
+    <string name="goal_time">Reminder time</string>
+    <string name="goal_every_week">Every %1$s</string>
+    <string name="goal_done">Done</string>
+    <string name="goal_today">Today</string>
+    <string name="goal_next">Next goal</string>
+    <string name="goal_delete">Delete goal</string>
+    <string name="goal_delete_title">Delete this goal?</string>
+    <string name="toast_goal_save_failed">Could not save the goal. Please try again.</string>
+    <string name="goal_channel_name">Goals by date</string>
+    <string name="goal_notification_title">Today\'s goal</string>
+    <string name="settings_goal_reminder">Goal reminder</string>
+    <string name="settings_goal_reminder_subtitle">Reminds you on goal days at the time set for each goal</string>
+    <string name="settings_notifications_blocked">Notifications are turned off on this phone</string>
+    <string name="settings_notifications_blocked_subtitle">Reminders below will not arrive. Tap to turn on</string>
+
+    <!-- Exercise ideas -->
+    <string name="suggest_open">What should I do?</string>
+    <string name="suggest_title">Exercise ideas</string>
+    <string name="suggest_mode_main">Main workout</string>
+    <string name="suggest_mode_extra">Add-on</string>
+    <string name="suggest_sport">Sport</string>
+    <string name="suggest_sport_hint">Leave empty to let AI choose</string>
+    <string name="suggest_request">Requests (optional)</string>
+    <string name="suggest_request_hint">e.g. under 30 min, at home, sore knee</string>
+    <string name="suggest_q_request">Must follow: %1$s.</string>
+    <string name="suggest_ask">Get ideas</string>
+    <string name="suggest_ask_again">Try again</string>
+    <string name="suggest_loading">Looking at your recent records…</string>
+    <string name="suggest_insert">Add to log</string>
+    <string name="suggest_as_goal">Save as goal</string>
+    <string name="suggest_goal_saved">Saved as a goal for %1$s</string>
+    <string name="suggest_q_any_sport">you choose</string>
+    <string name="suggest_q_main">Suggest a workout to do now. Sport: %1$s. Use my recent workouts and goal, focus on what I did less lately, 4 to 6 items.</string>
+    <string name="suggest_q_extra">Already done: %1$s. Suggest add-on exercises. Sport: %2$s. Only 2 to 3, no overlap, not too hard.</string>
+    <string name="suggest_q_format">First line: why, one sentence. Then one exercise per line starting with \"- \", name and amount only (e.g. - Bench press 10 reps 4 sets). No other text, no GOTO mark.</string>
+    <string-array name="suggest_sports">
+        <item>Gym</item>
+        <item>Boxing</item>
+        <item>Swimming</item>
+        <item>Running</item>
+        <item>Home workout</item>
+    </string-array>
 </resources>

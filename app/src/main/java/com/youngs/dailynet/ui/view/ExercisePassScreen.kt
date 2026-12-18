@@ -500,7 +500,7 @@ private fun PassEditDialog(
 
 /** 누르면 날짜 선택 창이 뜨는 읽기 전용 칸. [onClear]가 있으면 끝에 지우기 버튼 */
 @Composable
-private fun DateField(label: String, value: String, onClick: () -> Unit, onClear: (() -> Unit)? = null) {
+internal fun DateField(label: String, value: String, onClick: () -> Unit, onClear: (() -> Unit)? = null) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.weight(1f)) {
             OutlinedTextField(

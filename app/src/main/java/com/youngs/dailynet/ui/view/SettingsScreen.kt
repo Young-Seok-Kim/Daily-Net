@@ -37,6 +37,10 @@ import com.youngs.dailynet.data.calendar.GoogleCalendarSync
 import com.youngs.dailynet.data.model.AiContext
 import com.youngs.dailynet.ui.viewmodel.MainViewModel
 import com.youngs.dailynet.util.DailyReminder
+import com.youngs.dailynet.util.GoalReminder
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 
 /**
  * 설정 화면.
@@ -53,7 +57,8 @@ fun SettingsScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToWithdraw: () -> Unit,
     onNavigateToInbody: () -> Unit,
-    onNavigateToPasses: () -> Unit = {}
+    onNavigateToPasses: () -> Unit = {},
+    onNavigateToGoals: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val userProfile by mainViewModel.userProfile.collectAsState()
@@ -68,6 +73,17 @@ fun SettingsScreen(
     var loadingMessage by remember { mutableStateOf<String?>(null) }
 
     var reminderEnabled by remember { mutableStateOf(DailyReminder.isEnabled(context)) }
+    var goalReminderEnabled by remember { mutableStateOf(GoalReminder.isEnabled(context)) }
+    // 휴대폰 쪽에서 알림이 막혀 있는지. 시스템 설정에 다녀오면 바뀔 수 있어 화면에 돌아올 때마다 다시 본다
+    var notificationsBlocked by remember { mutableStateOf(areNotificationsBlocked(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) notificationsBlocked = areNotificationsBlocked(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val permissionDeniedMessage = stringResource(R.string.reminder_permission_denied)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -273,6 +289,12 @@ fun SettingsScreen(
                         enabled = userProfile != null,
                         onClick = onNavigateToPasses
                     )
+                    SettingsItem(
+                        title = stringResource(R.string.goal_title),
+                        subtitle = stringResource(R.string.settings_goals_subtitle),
+                        enabled = userProfile != null,
+                        onClick = onNavigateToGoals
+                    )
                     // AI 분석 참고 정보. 내 정보 섹션의 맨 아래다 — 신체·인바디를 본 뒤에 정하는 값이다
                     val aiContext = remember(userProfile) {
                         AiContext.of(
@@ -351,6 +373,29 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 SettingsSection(stringResource(R.string.settings_section_notification)) {
+                    // 휴대폰에서 알림이 꺼져 있을 때만 보인다. 켜고 돌아오면 사라진다
+                    if (notificationsBlocked) {
+                        SettingsItem(
+                            title = stringResource(R.string.settings_notifications_blocked),
+                            subtitle = stringResource(R.string.settings_notifications_blocked_subtitle),
+                            titleColor = MaterialTheme.colorScheme.error,
+                            onClick = {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                )
+                            }
+                        )
+                    }
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.settings_goal_reminder),
+                        subtitle = stringResource(R.string.settings_goal_reminder_subtitle),
+                        checked = goalReminderEnabled,
+                        onCheckedChange = {
+                            goalReminderEnabled = it
+                            mainViewModel.setGoalReminderEnabled(it)
+                        }
+                    )
                     SettingsSwitchItem(
                         title = stringResource(R.string.settings_reminder),
                         subtitle = stringResource(R.string.settings_reminder_subtitle),
@@ -595,6 +640,10 @@ private fun SettingsSection(
         Column(content = content)
     }
 }
+
+/** 휴대폰 설정에서 이 앱의 알림이 꺼져 있는지. 꺼져 있으면 아래 스위치를 켜도 오지 않는다 */
+private fun areNotificationsBlocked(context: android.content.Context): Boolean =
+    !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 /** 안드로이드 13 이상에서 알림 권한을 아직 못 받았는지 */
 private fun needsNotificationPermission(context: android.content.Context): Boolean {

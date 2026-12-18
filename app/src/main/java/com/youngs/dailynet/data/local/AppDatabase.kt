@@ -11,7 +11,9 @@ import com.youngs.dailynet.data.local.entity.UserProfileEntity
 import com.youngs.dailynet.data.local.entity.FavoriteItemEntity
 import com.youngs.dailynet.data.local.entity.InbodyRecordEntity
 import com.youngs.dailynet.data.local.entity.ExercisePassEntity
+import com.youngs.dailynet.data.local.entity.GoalEntity
 import com.youngs.dailynet.data.local.entity.dao.ExercisePassDao
+import com.youngs.dailynet.data.local.entity.dao.GoalDao
 import com.youngs.dailynet.data.local.entity.dao.InbodyDao
 import com.youngs.dailynet.data.local.entity.dao.FavoriteDao
 import com.youngs.dailynet.data.local.entity.dao.UserProfileDao
@@ -33,9 +35,10 @@ import com.youngs.dailynet.data.local.entity.dao.UserProfileDao
         UserProfileEntity::class,
         FavoriteItemEntity::class,
         InbodyRecordEntity::class,
-        ExercisePassEntity::class
+        ExercisePassEntity::class,
+        GoalEntity::class
     ],
-    version = 18, // 👈 inbody_records 에 해석 구조 analysisDetail (MIGRATION_17_18)
+    version = 19, // 👈 날짜별 목표 goals 추가 (MIGRATION_18_19)
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -45,6 +48,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
     abstract fun inbodyDao(): InbodyDao
     abstract fun exercisePassDao(): ExercisePassDao
+    abstract fun goalDao(): GoalDao
 }
 
 /**
@@ -288,5 +292,29 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
 val MIGRATION_17_18 = object : Migration(17, 18) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE inbody_records ADD COLUMN analysisDetail TEXT")
+    }
+}
+
+/**
+ * 날짜별 목표 테이블(goals) 추가. 기존 테이블은 건드리지 않는다.
+ * 컬럼 정의는 [com.youngs.dailynet.data.local.entity.GoalEntity]와 글자 하나까지 같아야 한다 (MIGRATION_9_10 주석 참고).
+ */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `goals` (
+                `id` TEXT NOT NULL,
+                `kind` TEXT NOT NULL,
+                `text` TEXT NOT NULL,
+                `date` TEXT NOT NULL,
+                `weekdays` TEXT NOT NULL,
+                `remindMinutes` INTEGER NOT NULL,
+                `doneDates` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
     }
 }
