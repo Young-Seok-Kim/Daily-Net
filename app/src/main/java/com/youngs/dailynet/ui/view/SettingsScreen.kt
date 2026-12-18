@@ -90,7 +90,7 @@ fun SettingsScreen(
     ) { granted ->
         // 거부하면 켜지 않는다. 알림이 오지 않는데 켜져 있는 것처럼 보이면 더 혼란스럽다.
         if (granted) {
-            DailyReminder.setEnabled(context, true)
+            mainViewModel.setDailyReminderEnabled(true)
             reminderEnabled = true
         } else {
             Toast.makeText(context, permissionDeniedMessage, Toast.LENGTH_LONG).show()
@@ -402,7 +402,7 @@ fun SettingsScreen(
                         checked = reminderEnabled,
                         onCheckedChange = { wanted ->
                             if (!wanted) {
-                                DailyReminder.setEnabled(context, false)
+                                mainViewModel.setDailyReminderEnabled(false)
                                 reminderEnabled = false
                                 return@SettingsSwitchItem
                             }
@@ -413,7 +413,7 @@ fun SettingsScreen(
                                     Manifest.permission.POST_NOTIFICATIONS
                                 )
                             } else {
-                                DailyReminder.setEnabled(context, true)
+                                mainViewModel.setDailyReminderEnabled(true)
                                 reminderEnabled = true
                             }
                         }
@@ -646,7 +646,7 @@ private fun areNotificationsBlocked(context: android.content.Context): Boolean =
     !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 /** 안드로이드 13 이상에서 알림 권한을 아직 못 받았는지 */
-private fun needsNotificationPermission(context: android.content.Context): Boolean {
+internal fun needsNotificationPermission(context: android.content.Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
     return ContextCompat.checkSelfPermission(
         context, Manifest.permission.POST_NOTIFICATIONS

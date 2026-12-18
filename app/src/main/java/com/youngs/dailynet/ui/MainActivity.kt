@@ -1,6 +1,8 @@
 package com.youngs.dailynet.ui
 
 
+import com.youngs.dailynet.ui.view.needsNotificationPermission
+import com.youngs.dailynet.R
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -104,6 +106,25 @@ class MainActivity : ComponentActivity() {
                     mainViewModel.toastMessage?.let { message ->
                         Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                         mainViewModel.onToastShown()
+                    }
+                }
+
+                // 다시 설치하고 로그인하면 알림 설정은 계정에서 돌아오지만 권한은 초기화돼 있다. 그때 한 번 묻는다
+                val askNotification by mainViewModel.askNotificationPermission.collectAsState()
+                val notificationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+                ) { granted ->
+                    if (!granted) {
+                        Toast.makeText(
+                            this@MainActivity, getString(R.string.reminder_permission_denied), Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                LaunchedEffect(askNotification) {
+                    if (!askNotification) return@LaunchedEffect
+                    mainViewModel.onNotificationPermissionAsked()
+                    if (needsNotificationPermission(this@MainActivity)) {
+                        notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
 

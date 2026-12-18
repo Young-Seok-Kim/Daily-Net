@@ -115,6 +115,7 @@ data class CategoryInfo(
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context, // 토스트 문구를 언어에 맞게 꺼내기 위해 필요
     private val repository: DailyRecordRepository,
+    private val notificationSettings: com.youngs.dailynet.data.repository.NotificationSettingsRepository,
     private val favoriteRepository: FavoriteRepository, // 입력 즐겨찾기 (분석 결과에서 자동 수집)
     private val inbodyRepository: InbodyRepository,     // 인바디 측정 이력
     private val periodEvaluationRepository: PeriodEvaluationRepository, // 주·월·연 AI 평가 저장소
@@ -1231,6 +1232,12 @@ class MainViewModel @Inject constructor(
                     // 운동 이용권도 같은 이유로
                     passRepository.sync()
                     goalRepository.sync()
+                    // 알림 스위치는 설치 후 처음 한 번만 계정에서 받아온다. 권한은 화면이 다시 물어야 한다
+                    notificationSettings.restoreOnce()?.let {
+                        if (notificationSettings.wantsNotifications(it)) _askNotificationPermission.value = true
+                    }
+                    // 구글에 다녀와야 해서 몇 초 걸릴 수 있다. 기록 동기화를 붙잡지 않게 따로 돌린다
+                    viewModelScope.launch { calendarSync.restoreSettingsOnce() }
 
                     // 💡 기존 사용자 문서를 조용히 보정한다. (앱을 켜기만 하면 적용되고 재로그인 불필요)
                     //    쓰기는 한 번으로 묶고, 실패해도 로그인 흐름을 막지 않는다.
@@ -1453,6 +1460,19 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             goalRepository.observe().collect { GoalReminder.reschedule(context, it) }
         }
+        DailyReminder.ensureScheduled(context)
+    }
+
+    /** 복원한 알림 설정이 켜져 있어 알림 권한을 물어야 하는지. 화면(MainActivity)이 받아서 처리한다 */
+    private val _askNotificationPermission = MutableStateFlow(false)
+    val askNotificationPermission: StateFlow<Boolean> = _askNotificationPermission.asStateFlow()
+
+    fun onNotificationPermissionAsked() {
+        _askNotificationPermission.value = false
+    }
+
+    fun setDailyReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch { notificationSettings.setDailyReminder(enabled) }
     }
 
     fun syncGoals() {
@@ -1482,7 +1502,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun setGoalReminderEnabled(enabled: Boolean) {
-        viewModelScope.launch { GoalReminder.setEnabled(context, enabled, goalRepository.observe().first()) }
+        viewModelScope.launch { notificationSettings.setGoalReminder(enabled) }
     }
 
     val totalNetCalories: StateFlow<Int> = visibleRecords
@@ -1942,13 +1962,22 @@ class MainViewModel @Inject constructor(
             AnalysisEdit.withItemKcal(detail, section, index, kcal)
         )
         try {
-            repository.saveRecord(updated)
-            _uiState.value = updated
-            _recordBaseline.value = updated
+            // 화면은 기기에 저장되는 즉시 바꾼다. 오프라인에서 서버 응답을 기다리면 고친 값이 안 보인다
+            repository.saveRecord(updated) {
+                _uiState.value = updated
+                _recordBaseline.value = updated
+            }
             // 알림은 화면(DailyRecordScreen)이 스낵바로 "AI 추정 ○○ → ○○ kcal" 을 띄운다. 여기서 토스트까지 내면 두 번 뜬다
             // 소모 열량이 바뀌었으면 캘린더 메모의 열량도 맞춘다
             mirrorToCalendar(updated)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            // 서버가 거절했다. 그 사이 다른 걸 고치거나 다른 날짜로 옮기지 않았으면 화면도 되돌린다
+            if (_uiState.value == updated) {
+                _uiState.value = current
+                _recordBaseline.value = current
+            }
             toast(R.string.toast_result_edit_failed, e.message.orEmpty())
         }
     }

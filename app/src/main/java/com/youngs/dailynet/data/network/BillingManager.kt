@@ -2,8 +2,11 @@ package com.youngs.dailynet.data.network
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.android.billingclient.api.*
+import com.youngs.dailynet.util.retryWithBackoff
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +20,14 @@ class BillingManager @Inject constructor(
 
     companion object {
         const val PRODUCT_ID_MONTHLY = "dailynet_pro_monthly"
+
+        /** 구매 확인 재시도 횟수와 첫 간격 (2초 → 4초 → 8초) */
+        private const val ACK_RETRIES = 3
+        private const val ACK_RETRY_BASE_MS = 2_000L
     }
+
+    // startConnection()이 init에서 돌기 때문에 그보다 먼저 만들어져야 한다
+    private val retryHandler = Handler(Looper.getMainLooper())
 
     private var billingClient: BillingClient = BillingClient.newBuilder(context)
         .setListener(this)
@@ -42,7 +52,9 @@ class BillingManager @Inject constructor(
         billingClient.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(billingResult: BillingResult) {
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                    val firstConnection = !_isReady.value
                     _isReady.value = true
+                    if (firstConnection) acknowledgePending()
                 }
             }
             override fun onBillingServiceDisconnected() {
@@ -101,14 +113,47 @@ class BillingManager @Inject constructor(
 
     private fun handlePurchase(purchase: Purchase) {
         if (!purchase.isAcknowledged) {
-            val acknowledgePurchaseParams = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(purchase.purchaseToken)
-                .build()
+            acknowledge(purchase) { onPurchaseSuccess?.invoke(purchase) }
+        }
+    }
 
-            billingClient.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    onPurchaseSuccess?.invoke(purchase)
+    /**
+     * 구매를 확인(acknowledge)한다. 실패하면 간격을 늘려 가며 다시 시도한다.
+     *
+     * 3일 안에 확인되지 않은 구매는 구글이 자동으로 환불하고 구독을 취소한다.
+     * 여기서 끝내 실패해도 다음 실행 때 [acknowledgePending]이 이어서 처리한다.
+     */
+    private fun acknowledge(purchase: Purchase, onAcknowledged: () -> Unit) {
+        val params = AcknowledgePurchaseParams.newBuilder()
+            .setPurchaseToken(purchase.purchaseToken)
+            .build()
+
+        retryWithBackoff(
+            retries = ACK_RETRIES,
+            baseDelayMs = ACK_RETRY_BASE_MS,
+            schedule = { delayMs, action -> retryHandler.postDelayed({ action() }, delayMs) },
+            attempt = { onResult ->
+                billingClient.acknowledgePurchase(params) { billingResult ->
+                    val ok = billingResult.responseCode == BillingClient.BillingResponseCode.OK
+                    if (!ok) Log.w("Billing", "구매 확인 실패: ${billingResult.responseCode}")
+                    onResult(ok)
                 }
+            },
+            onSuccess = onAcknowledged
+        )
+    }
+
+    /** 지난 실행에서 확인하지 못한 구매를 마저 확인한다. 앱을 켜고 결제 서비스에 처음 연결됐을 때 부른다. */
+    private fun acknowledgePending() {
+        billingClient.queryPurchasesAsync(
+            QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
+        ) { billingResult, purchaseList ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                purchaseList
+                    .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && !it.isAcknowledged }
+                    .forEach { purchase ->
+                        acknowledge(purchase) { onPurchaseSuccess?.invoke(purchase) }
+                    }
             }
         }
     }

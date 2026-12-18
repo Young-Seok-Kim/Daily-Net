@@ -22,7 +22,10 @@ import com.youngs.dailynet.data.network.EventDate
 import com.youngs.dailynet.data.network.EventResource
 import com.youngs.dailynet.data.network.ExtendedProperties
 import com.youngs.dailynet.data.network.GoogleCalendarApi
+import com.youngs.dailynet.util.CalendarSettings
 import com.youngs.dailynet.util.Constants
+import com.youngs.dailynet.util.CrashReporter
+import com.youngs.dailynet.util.NotificationSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -137,6 +140,7 @@ class GoogleCalendarSync @Inject constructor(
 
     fun setEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(Constants.KEY_CALENDAR_SYNC_ENABLED, enabled).apply()
+        uploadSettings(mapOf(CalendarSettings.FIELD_ENABLED to enabled))
     }
 
     fun titleMode(): String =
@@ -144,6 +148,7 @@ class GoogleCalendarSync @Inject constructor(
 
     fun setTitleMode(mode: String) {
         prefs.edit().putString(Constants.KEY_CALENDAR_TITLE_MODE, mode).apply()
+        uploadSettings(mapOf(CalendarSettings.FIELD_TITLE_MODE to mode))
     }
 
     fun fixedTitle(): String =
@@ -156,10 +161,79 @@ class GoogleCalendarSync @Inject constructor(
 
     fun setPassMode(mode: String) {
         prefs.edit().putString(Constants.KEY_CALENDAR_PASS_MODE, mode).apply()
+        uploadSettings(mapOf(CalendarSettings.FIELD_PASS_MODE to mode))
     }
 
     fun setFixedTitle(title: String) {
         prefs.edit().putString(Constants.KEY_CALENDAR_FIXED_TITLE, title.trim()).apply()
+        uploadSettings(mapOf(CalendarSettings.FIELD_FIXED_TITLE to title.trim()))
+    }
+
+    // ── 설정을 계정에도 저장 ──────────────────────────────────────
+
+    private fun settingsDoc(uid: String) =
+        firestore.collection("users").document(uid).collection("preferences").document("calendar")
+
+    private fun localSettings() = CalendarSettings(
+        enabled = isEnabled(),
+        titleMode = titleMode(),
+        fixedTitle = prefs.getString(Constants.KEY_CALENDAR_FIXED_TITLE, null).orEmpty(),
+        passMode = passMode()
+    )
+
+    /** 바꾼 값만 올린다. 오프라인이면 SDK가 들고 있다가 보내므로 기다리지 않는다 */
+    private fun uploadSettings(fields: Map<String, Any>) {
+        val uid = auth.currentUser?.uid ?: return
+        settingsDoc(uid).set(fields, SetOptions.merge())
+            .addOnFailureListener { CrashReporter.report("saveCalendarSettings", it) }
+    }
+
+    /** 이 프로세스에서 복원을 시도했는지. 홈 화면이 그려질 때마다 불려서 한 번으로 막는다 */
+    private var restoreTried = false
+
+    /**
+     * 설치(또는 로그아웃) 뒤 처음 로그인했으면 계정의 연동 설정을 적용한다.
+     *
+     * 켜져 있던 연동은 구글 승인이 살아 있고 캘린더를 실제로 읽을 수 있을 때만 켠다. 승인이 없으면
+     * 동의 화면을 불쑥 띄우지 않고 꺼진 채로 두며, 다음에 앱을 켤 때 다시 확인한다.
+     */
+    suspend fun restoreSettingsOnce() {
+        val uid = auth.currentUser?.uid ?: return
+        val installedAt = context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
+        val marker = NotificationSettings.marker(uid, installedAt)
+        if (restoreTried || prefs.getString(Constants.KEY_CALENDAR_SETTINGS_SYNCED, "") == marker) return
+        restoreTried = true
+
+        try {
+            val before = localSettings()
+            val snapshot = settingsDoc(uid).get().await()
+            // 오프라인 캐시는 비어 있을 수 있다. 서버에서 받은 것만 믿는다
+            if (snapshot.metadata.isFromCache) return
+
+            val settings = CalendarSettings.resolve(snapshot.data, before)
+            if (settings.enabled && !before.enabled) {
+                verifyCalendar(tokenOrNull() ?: return)
+            }
+            // 기다리는 사이 사용자가 설정을 바꿨거나 계정이 바뀌었으면 건드리지 않는다
+            if (localSettings() != before || auth.currentUser?.uid != uid) return
+
+            prefs.edit()
+                .putBoolean(Constants.KEY_CALENDAR_SYNC_ENABLED, settings.enabled)
+                .putString(Constants.KEY_CALENDAR_TITLE_MODE, settings.titleMode)
+                .putString(Constants.KEY_CALENDAR_FIXED_TITLE, settings.fixedTitle)
+                .putString(Constants.KEY_CALENDAR_PASS_MODE, settings.passMode)
+                .putString(Constants.KEY_CALENDAR_SETTINGS_SYNCED, marker)
+                .apply()
+            // 꺼진 값은 올리지 않는다. 아직 업데이트 안 된 다른 기기의 "켜짐"을 덮지 않기 위해서다
+            if (before.enabled) uploadSettings(settings.toMap())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            restoreTried = false
+            throw e
+        } catch (e: ConsentRequiredException) {
+            Log.w(TAG, "restore needs consent; left off")
+        } catch (e: Exception) {
+            CrashReporter.report("restoreCalendarSettings", e)
+        }
     }
 
     /**
@@ -173,7 +247,10 @@ class GoogleCalendarSync @Inject constructor(
             .remove(Constants.KEY_CALENDAR_SYNC_ENABLED)
             .remove(Constants.KEY_CALENDAR_TITLE_MODE)
             .remove(Constants.KEY_CALENDAR_FIXED_TITLE)
+            // 기기에서만 비운다. 다시 로그인하면 계정에 저장된 값으로 되살린다
+            .remove(Constants.KEY_CALENDAR_SETTINGS_SYNCED)
             .apply()
+        restoreTried = false
     }
 
     // ── 승인 ──────────────────────────────────────────────────────

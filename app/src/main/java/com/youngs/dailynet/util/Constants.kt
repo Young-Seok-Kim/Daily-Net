@@ -83,6 +83,9 @@ object Constants {
     /** 날짜별 목표 알림 사용 여부. 기본은 켬 — 목표를 적었다는 건 알려 달라는 뜻이다 */
     const val KEY_GOAL_REMINDER_ENABLED = "goal_reminder_enabled"
 
+    /** 계정에 저장된 알림 설정을 이 설치에서 맞췄는지. 값은 "계정:설치 시각" (NotificationSettings.marker) */
+    const val KEY_NOTIFICATION_SETTINGS_SYNCED = "notification_settings_synced"
+
     /** 마지막으로 정산을 끝낸 날짜(yyyy-MM-dd). 그날은 리마인더를 띄우지 않는다. */
     const val KEY_LAST_RECORDED_DATE = "last_recorded_date"
 
@@ -117,6 +120,9 @@ object Constants {
     // ── 구글 캘린더 연동 ──────────────────────────────────────────
     /** 운동을 구글 캘린더에 넣을지 */
     const val KEY_CALENDAR_SYNC_ENABLED = "calendar_sync_enabled"
+
+    /** 계정에 저장된 캘린더 설정을 이 설치에서 맞췄는지. 값은 "계정:설치 시각". 로그아웃하면 지운다 */
+    const val KEY_CALENDAR_SETTINGS_SYNCED = "calendar_settings_synced"
 
     /** 일정 제목 방식. "content"면 운동 내용이 제목, "fixed"면 고정 제목 + 내용은 메모 */
     const val KEY_CALENDAR_TITLE_MODE = "calendar_title_mode"

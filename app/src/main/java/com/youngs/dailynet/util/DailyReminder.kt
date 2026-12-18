@@ -51,21 +51,45 @@ object DailyReminder {
         if (enabled) schedule(context) else cancel(context)
     }
 
-    /** 정산을 끝낸 날짜를 기록해 둔다. 그날은 알림을 띄우지 않기 위해 쓴다. */
+    /**
+     * 오늘 정산을 끝냈음을 기록해 둔다. 그날은 알림을 띄우지 않기 위해 쓴다.
+     *
+     * 다른 날짜의 정산은 무시한다. 값을 하나만 들고 있어서, 오늘 정산을 마친 뒤 지난 날짜를
+     * 다시 분석하면 오늘 표시가 덮여 알림이 잘못 울렸다.
+     */
     fun markRecorded(context: Context, date: String) {
-        prefs(context).edit().putString(Constants.KEY_LAST_RECORDED_DATE, date).apply()
+        val prefs = prefs(context)
+        val before = prefs.getString(Constants.KEY_LAST_RECORDED_DATE, "").orEmpty()
+        prefs.edit()
+            .putString(Constants.KEY_LAST_RECORDED_DATE, lastRecordedAfter(before, date, today()))
+            .apply()
     }
 
-    fun schedule(context: Context) {
+    /** [recorded] 날짜를 정산한 뒤의 마지막 정산일. 오늘 것이 아니면 [before]를 그대로 둔다. */
+    internal fun lastRecordedAfter(before: String, recorded: String, today: String): String =
+        if (recorded == today) recorded else before
+
+    /**
+     * 켜져 있는데 예약이 없으면 다시 건다. 앱을 켤 때 부른다.
+     * 자동 백업은 스위치 값만 되살리고 예약은 되살리지 않아, 켜져 있는데 안 울릴 수 있었다.
+     */
+    fun ensureScheduled(context: Context) {
+        if (isEnabled(context)) schedule(context, ExistingPeriodicWorkPolicy.KEEP)
+    }
+
+    fun schedule(
+        context: Context,
+        // UPDATE를 쓰면 이미 예약된 게 있어도 시각만 갱신되고 중복 예약되지 않는다
+        policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE
+    ) {
         val request = PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.DAYS)
             .setInitialDelay(delayUntilNextRemindTime(), TimeUnit.MILLISECONDS)
             .setConstraints(Constraints.Builder().build())
             .build()
 
-        // UPDATE를 쓰면 이미 예약된 게 있어도 시각만 갱신되고 중복 예약되지 않는다
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
+            policy,
             request
         )
     }
