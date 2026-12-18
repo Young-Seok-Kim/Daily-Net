@@ -1,6 +1,8 @@
 package com.youngs.dailynet
 
+import com.youngs.dailynet.util.EXERCISE_SUGGEST_SPORT_MAX
 import com.youngs.dailynet.util.hasFinishedExercise
+import com.youngs.dailynet.util.initialSuggestSport
 import com.youngs.dailynet.util.parseExerciseSuggestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,5 +36,13 @@ class ExerciseSuggestTest {
         assertFalse(hasFinishedExercise(""))
         assertFalse(hasFinishedExercise("헬스"))
         assertTrue(hasFinishedExercise("복싱 60분"))
+    }
+
+    @Test
+    fun initialSportUsesExerciseOnlyWhenNoAmount() {
+        assertEquals("헬스", initialSuggestSport("헬스"))
+        assertEquals("", initialSuggestSport("복싱 60분"))
+        assertEquals("", initialSuggestSport(""))
+        assertEquals("가".repeat(EXERCISE_SUGGEST_SPORT_MAX), initialSuggestSport("가".repeat(200)))
     }
 }

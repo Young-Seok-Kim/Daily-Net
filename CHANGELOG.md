@@ -14,6 +14,32 @@
 
 ---
 
+## v1.20.1 (b79) — 2026-12-18
+
+### 스토어 문구
+
+운동 추천을 받을 때 키보드가 내려갑니다. 적은 종목과 요구사항, 받은 추천은 시트를 닫았다 다시 열어도 그대로 남고, 아래로 쓸어 내려도 실수로 닫히지 않습니다.
+
+### 상세 내역
+
+- **운동 추천을 보내면 키보드를 내림** (`ExerciseSuggestSheet`)
+  - 전에는 `focus.clearFocus()`만 불러 기기에 따라 소프트 키보드가 남았다. `LocalSoftwareKeyboardController.hide()`를 함께 부르고,
+    추천을 받는 동안(`state.loading`)에도 한 번 더 내린다.
+- **운동 추천 입력·결과를 시트 밖 ViewModel로 옮김** (`MainViewModel.ExerciseSuggestState`, `openExerciseSuggest`, `updateExerciseSuggest*`, `setExerciseSuggest*`)
+  - 종목·요구사항·모드(`extra`)·고른 항목(`picked`)이 시트 안 `remember`에 있어서 시트가 닫히면 함께 사라졌다. ViewModel로 옮겨
+    시트를 닫았다 다시 열어도 그대로 이어진다.
+  - 처음 열거나 날짜가 바뀐 뒤에는 운동 칸 내용으로 종목·모드를 채운다(`initialSuggestSport`, `hasFinishedExercise`). 같은 날 다시 열면
+    적던 내용과 받은 추천을 유지한다(전에는 "뭐 하지?"를 누를 때마다 지난 추천을 비웠다).
+  - 추천이 새로 오면 `picked`를 전부 고른 상태로 맞춘다(전 `remember(state.items)`와 같은 동작).
+  - `showExerciseSuggest`는 `rememberSaveable`로 바꿔 화면 회전에도 시트가 닫히지 않는다.
+- **운동 추천 시트는 스와이프·바깥 터치로 닫히지 않음** (`DnFormSheet.swipeDismissible = false`)
+  - `confirmValueChange`에서 `SheetValue.Hidden` 전이를 막아 아래로 쓸어 내리기와 스크림 탭을 무시한다. "닫기" 버튼·뒤로가기로만 닫힌다.
+  - 이때 뒤로가기는 키보드가 떠 있으면 키보드만 내리고(`WindowInsets.isImeVisible`), 아니면 시트를 닫는다 (`AiAskSheet`와 같은 처리, b71).
+  - `DnFormSheet`의 기본값(`swipeDismissible = true`)은 그대로라 다른 시트 동작은 바뀌지 않는다.
+- 테스트 `ExerciseSuggestTest`: `initialSuggestSport` 초기값·길이 상한 테스트 추가.
+
+---
+
 ## v1.20.0 (b78) — 2026-12-18
 
 ### 스토어 문구

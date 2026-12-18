@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -213,7 +214,7 @@ fun DailyRecordScreen(
     var favoriteSheetField by remember { mutableStateOf<String?>(null) }
 
     // 운동 추천 시트 (운동 칸 아래 "뭐 하지?")
-    var showExerciseSuggest by remember { mutableStateOf(false) }
+    var showExerciseSuggest by rememberSaveable { mutableStateOf(false) }
     if (showExerciseSuggest) {
         ExerciseSuggestSheet(
             mainViewModel = mainViewModel,
@@ -776,7 +777,7 @@ fun DailyRecordScreen(
                         if (isToday && !isReadOnly) {
                             AssistChip(
                                 onClick = {
-                                    mainViewModel.resetExerciseSuggest()
+                                    mainViewModel.openExerciseSuggest(uiState.date, uiState.exercise)
                                     showExerciseSuggest = true
                                 },
                                 enabled = !uiState.analyzing,

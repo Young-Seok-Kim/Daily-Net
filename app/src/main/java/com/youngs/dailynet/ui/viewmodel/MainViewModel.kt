@@ -41,6 +41,10 @@ import com.youngs.dailynet.data.repository.GoalRepository
 import com.youngs.dailynet.util.GoalReminder
 import com.youngs.dailynet.util.AiNavigation
 import com.youngs.dailynet.util.PassUsage
+import com.youngs.dailynet.util.EXERCISE_SUGGEST_REQUEST_MAX
+import com.youngs.dailynet.util.EXERCISE_SUGGEST_SPORT_MAX
+import com.youngs.dailynet.util.hasFinishedExercise
+import com.youngs.dailynet.util.initialSuggestSport
 import com.youngs.dailynet.util.parseExerciseSuggestion
 import com.youngs.dailynet.util.RecordDirtyCheck
 import com.youngs.dailynet.util.computePassUsage
@@ -702,19 +706,58 @@ class MainViewModel @Inject constructor(
     // ── 운동 추천 (운동 칸 아래 "뭐 하지?") ───────────────────────────────
     // 새 서버 함수 없이 AI 질문(askAiCoach)에 정해진 꼴로 물어 줄 단위로 가른다 (util/ExerciseSuggest.kt).
     // 대화가 아니므로 AI 시트의 말풍선에는 남기지 않는다.
+    //
+    // 적은 종목·요구사항과 고른 항목은 시트를 닫았다 다시 열어도 남도록 여기 둔다.
+    // 시트 안의 remember에 두면 실수로 닫히는 순간 받아 둔 추천과 적던 내용이 사라졌다.
     data class ExerciseSuggestState(
         val loading: Boolean = false,
         val reason: String = "",
         val items: List<String> = emptyList(),
-        val error: String? = null
+        val error: String? = null,
+        val sport: String = "",
+        val extra: Boolean = false,
+        val request: String = "",
+        val picked: Set<String> = emptySet(),
+        /** 입력값을 어느 날에 맞춰 시작했는지. 날이 바뀌면 지난 입력을 비운다 */
+        val date: String = "",
+        /** 이미 한 번 열어 적던 내용이 있으면 운동 칸 내용으로 덮지 않는다 */
+        val opened: Boolean = false
     )
 
     private val _exerciseSuggest = MutableStateFlow(ExerciseSuggestState())
     val exerciseSuggest = _exerciseSuggest.asStateFlow()
 
-    /** 시트를 새로 열 때 지난 추천을 비운다. 받는 중이면 그대로 둔다 */
-    fun resetExerciseSuggest() {
-        if (!_exerciseSuggest.value.loading) _exerciseSuggest.value = ExerciseSuggestState()
+    /**
+     * 운동 추천 시트를 연다. 같은 날 이미 열어 적던 내용이 있으면 그대로 이어서 쓰고,
+     * 처음 열거나 날이 바뀐 뒤면 운동 칸 내용으로 종목·모드를 채운다. 받는 중이면 건드리지 않는다.
+     */
+    fun openExerciseSuggest(date: String, exercise: String) {
+        val cur = _exerciseSuggest.value
+        if (cur.loading || (cur.opened && cur.date == date)) return
+        _exerciseSuggest.value = ExerciseSuggestState(
+            date = date,
+            opened = true,
+            sport = initialSuggestSport(exercise),
+            extra = hasFinishedExercise(exercise)
+        )
+    }
+
+    fun updateExerciseSuggestSport(text: String) {
+        _exerciseSuggest.update { it.copy(sport = text.take(EXERCISE_SUGGEST_SPORT_MAX)) }
+    }
+
+    fun updateExerciseSuggestRequest(text: String) {
+        _exerciseSuggest.update { it.copy(request = text.take(EXERCISE_SUGGEST_REQUEST_MAX)) }
+    }
+
+    fun setExerciseSuggestExtra(extra: Boolean) {
+        _exerciseSuggest.update { it.copy(extra = extra) }
+    }
+
+    fun setExerciseSuggestPicked(item: String, picked: Boolean) {
+        _exerciseSuggest.update {
+            it.copy(picked = if (picked) it.picked + item else it.picked - item)
+        }
     }
 
     /**
@@ -724,9 +767,12 @@ class MainViewModel @Inject constructor(
      */
     fun suggestExercise(sport: String, done: String, request: String, contextData: String) {
         if (_exerciseSuggest.value.loading) return
-        _exerciseSuggest.value = ExerciseSuggestState(loading = true)
+        // 적어 둔 종목·요구사항은 남기고 지난 결과만 비운다
+        _exerciseSuggest.update {
+            it.copy(loading = true, reason = "", items = emptyList(), picked = emptySet(), error = null)
+        }
         viewModelScope.launch {
-            _exerciseSuggest.value = try {
+            try {
                 val sportText = sport.ifBlank { context.getString(R.string.suggest_q_any_sport) }
                 val goal = if (done.isBlank()) context.getString(R.string.suggest_q_main, sportText)
                 else context.getString(R.string.suggest_q_extra, done.take(80), sportText)
@@ -745,16 +791,29 @@ class MainViewModel @Inject constructor(
                 if (reply != null) {
                     _aiQuota.value = reply.remainingFreeCount?.let { AiAskQuota(remaining = it, limit = reply.limit ?: 0) }
                 }
-                if (parsed == null || (parsed.items.isEmpty() && parsed.reason.isBlank())) {
-                    ExerciseSuggestState(error = context.getString(R.string.ai_ask_error))
-                } else {
-                    ExerciseSuggestState(reason = parsed.reason, items = parsed.items)
+                _exerciseSuggest.update { cur ->
+                    if (parsed == null || (parsed.items.isEmpty() && parsed.reason.isBlank())) {
+                        cur.copy(loading = false, error = context.getString(R.string.ai_ask_error))
+                    } else {
+                        // 추천이 새로 오면 전부 고른 상태에서 시작한다
+                        cur.copy(
+                            loading = false,
+                            error = null,
+                            reason = parsed.reason,
+                            items = parsed.items,
+                            picked = parsed.items.toSet()
+                        )
+                    }
                 }
             } catch (e: AiAskLimitException) {
-                ExerciseSuggestState(error = context.getString(R.string.ai_ask_limit))
+                _exerciseSuggest.update {
+                    it.copy(loading = false, error = context.getString(R.string.ai_ask_limit))
+                }
             } catch (e: Exception) {
                 CrashReporter.report("suggestExercise", e)
-                ExerciseSuggestState(error = context.getString(R.string.ai_ask_error))
+                _exerciseSuggest.update {
+                    it.copy(loading = false, error = context.getString(R.string.ai_ask_error))
+                }
             }
         }
     }
