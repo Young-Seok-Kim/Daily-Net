@@ -1,5 +1,6 @@
 package com.youngs.dailynet.ui.view
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -8,13 +9,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -381,10 +387,12 @@ fun DnDestructiveRow(label: String, onClick: () -> Unit, modifier: Modifier = Mo
  * 키보드가 올라오면 전체가 밀려 CTA가 가려지지 않는다(imePadding).
  *
  * @param dismissible false면(필수 단계) 바깥 터치·스와이프·뒤로가기로 닫히지 않고 "닫기"도 없다
+ * @param swipeDismissible false면 아래로 쓸어 내리거나 스크림을 눌러도 닫히지 않는다. "닫기"·뒤로가기로만
+ *   닫힌다 (적던 내용이 스와이프로 날아가지 않게). 뒤로가기는 키보드가 떠 있으면 키보드만 내린다
  * @param destructiveLabel 있으면 CTA 위, 구분선 아래에 빨간 글자 행
  * @param secondaryLabel 있으면 CTA 아래에 테두리 없는 보조 버튼 한 줄 (가입 2단계의 "건너뛰기")
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DnFormSheet(
     title: String,
@@ -394,25 +402,43 @@ fun DnFormSheet(
     primaryEnabled: Boolean = true,
     subtitle: String? = null,
     dismissible: Boolean = true,
+    swipeDismissible: Boolean = true,
     destructiveLabel: String? = null,
     onDestructive: () -> Unit = {},
     secondaryLabel: String? = null,
     onSecondary: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // 필수 단계와 스와이프로 닫지 않는 시트는 숨김으로 가는 전이를 거부한다. 스크림·스와이프 모두 막힌다
+    val gestureDismiss = dismissible && swipeDismissible
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
-        // 필수 단계는 숨김으로 가는 전이를 거부한다. 스크림·스와이프 모두 막힌다
-        confirmValueChange = { dismissible || it != SheetValue.Hidden }
+        confirmValueChange = { it != SheetValue.Hidden || gestureDismiss }
     )
+    val imeVisible = WindowInsets.isImeVisible
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     ModalBottomSheet(
-        onDismissRequest = { if (dismissible) onDismiss() },
+        onDismissRequest = { if (gestureDismiss) onDismiss() },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = DnDialogDefaults.Radius, topEnd = DnDialogDefaults.Radius),
         containerColor = MaterialTheme.colorScheme.surface,
         scrimColor = Ink.copy(alpha = DnDialogDefaults.ScrimAlpha),
-        properties = ModalBottomSheetDefaults.properties(shouldDismissOnBackPress = dismissible)
+        properties = ModalBottomSheetDefaults.properties(shouldDismissOnBackPress = gestureDismiss)
     ) {
+        // 스와이프로 닫지 않는 시트의 뒤로가기. targetSdk 36부터 예측 뒤로가기가 시트 콜백을 IME보다
+        // 먼저 받아, 시트 기본 처리에 맡기면 입력 중 뒤로가기 한 번에 통째로 닫힌다(AiAskSheet와 같은 처리).
+        // 키보드가 떠 있으면 키보드만 내리고, 아니면 닫는다
+        if (dismissible && !swipeDismissible) {
+            BackHandler {
+                if (imeVisible) {
+                    keyboard?.hide()
+                    focus.clearFocus()
+                } else {
+                    onDismiss()
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
