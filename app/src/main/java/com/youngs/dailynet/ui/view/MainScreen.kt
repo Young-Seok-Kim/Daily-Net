@@ -211,8 +211,10 @@ fun MainScreen(
     onNavigateToPeriod: (PeriodKind, String) -> Unit = { _, _ -> },
     /** 운동 이용권 화면 */
     onNavigateToPasses: () -> Unit = {},
+    onNavigateToGoals: () -> Unit = {},
 ) {
     val passUsages by mainViewModel.passUsages.collectAsState()
+    val goals by mainViewModel.goals.collectAsState()
     // 표시 기간 설정이 켜져 있으면 그 안의 기록만 온다 (MainViewModel.visibleRecords)
     val dailyRecords by mainViewModel.visibleRecords.collectAsState()
     val dateRange by mainViewModel.dateRange.collectAsState()
@@ -421,6 +423,11 @@ fun MainScreen(
                     PassSummaryRow(
                         usages = passUsages,
                         onClick = onNavigateToPasses,
+                        modifier = Modifier.padding(top = DnDimens.SpaceMd)
+                    )
+                    GoalSummaryRow(
+                        goals = goals,
+                        onClick = onNavigateToGoals,
                         modifier = Modifier.padding(top = DnDimens.SpaceMd)
                     )
                     Spacer(modifier = Modifier.height(DnDimens.SpaceMd))

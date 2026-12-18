@@ -30,6 +30,7 @@ import com.youngs.dailynet.ui.view.MainScreen
 import com.youngs.dailynet.ui.view.PeriodKind
 import com.youngs.dailynet.ui.view.PeriodReportScreen
 import com.youngs.dailynet.ui.view.ExercisePassScreen
+import com.youngs.dailynet.ui.view.GoalScreen
 import com.youngs.dailynet.ui.view.MonthReportScreen
 import com.youngs.dailynet.ui.view.DailyRecordScreen
 import com.youngs.dailynet.ui.view.WeightTrendScreen
@@ -259,8 +260,13 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onNavigateToWithdraw = { navigateTo(ScreenEntry("withdraw")) },
                                     onNavigateToInbody = { navigateTo(ScreenEntry("inbody")) },
-                                    onNavigateToPasses = { navigateTo(ScreenEntry("passes")) }
+                                    onNavigateToPasses = { navigateTo(ScreenEntry("passes")) },
+                                    onNavigateToGoals = { navigateTo(ScreenEntry("goals")) }
                                 )
+                            }
+
+                            "goals" -> {
+                                GoalScreen(mainViewModel = mainViewModel, onBack = { goBack() })
                             }
 
                             "passes" -> {
@@ -365,7 +371,8 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToPeriod = { kind, label ->
                                         navigateTo(ScreenEntry("period", "${kind.type}:$label"))
                                     },
-                                    onNavigateToPasses = { navigateTo(ScreenEntry("passes")) }
+                                    onNavigateToPasses = { navigateTo(ScreenEntry("passes")) },
+                                    onNavigateToGoals = { navigateTo(ScreenEntry("goals")) }
                                 )
                             }
                         }

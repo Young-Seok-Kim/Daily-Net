@@ -80,6 +80,9 @@ object Constants {
     /** 정산 리마인더 알림 사용 여부 */
     const val KEY_REMINDER_ENABLED = "reminder_enabled"
 
+    /** 날짜별 목표 알림 사용 여부. 기본은 켬 — 목표를 적었다는 건 알려 달라는 뜻이다 */
+    const val KEY_GOAL_REMINDER_ENABLED = "goal_reminder_enabled"
+
     /** 마지막으로 정산을 끝낸 날짜(yyyy-MM-dd). 그날은 리마인더를 띄우지 않는다. */
     const val KEY_LAST_RECORDED_DATE = "last_recorded_date"
 

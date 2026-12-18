@@ -36,8 +36,12 @@ import com.youngs.dailynet.data.network.EvaluationLimitException
 import com.youngs.dailynet.data.repository.PeriodEvaluationRepository
 import com.youngs.dailynet.data.repository.ExercisePassRepository
 import com.youngs.dailynet.data.local.entity.ExercisePassEntity
+import com.youngs.dailynet.data.local.entity.GoalEntity
+import com.youngs.dailynet.data.repository.GoalRepository
+import com.youngs.dailynet.util.GoalReminder
 import com.youngs.dailynet.util.AiNavigation
 import com.youngs.dailynet.util.PassUsage
+import com.youngs.dailynet.util.parseExerciseSuggestion
 import com.youngs.dailynet.util.RecordDirtyCheck
 import com.youngs.dailynet.util.computePassUsage
 import com.youngs.dailynet.ui.view.AiAskContext
@@ -111,6 +115,7 @@ class MainViewModel @Inject constructor(
     private val inbodyRepository: InbodyRepository,     // 인바디 측정 이력
     private val periodEvaluationRepository: PeriodEvaluationRepository, // 주·월·연 AI 평가 저장소
     private val passRepository: ExercisePassRepository,   // 운동 이용권 (기간제·횟수권)
+    private val goalRepository: GoalRepository,           // 날짜별 목표
     private val dailyRecordDao: DailyRecordDao,
     private val userProfileDao: UserProfileDao,
     val auth: FirebaseAuth,
@@ -662,6 +667,112 @@ class MainViewModel @Inject constructor(
         .takeLast(AiScreenTypes.HISTORY_MESSAGES)
         .map { AiAskTurn(role = if (it.fromUser) "user" else "assistant", text = it.text) }
 
+    private suspend fun buildAiAskRequest(call: AiAskCall, history: List<AiAskTurn>): AiAskRequest {
+        // 최근 30일(하루 줄)과 그 이전 전부(압축 줄)를 화면과 무관하게 항상 같이 보낸다. Room에 다 있어
+        // 서버가 저장소를 읽을 필요가 없다. allDailyRecord는 구독 화면이 없으면 비어 있을 수 있어 Flow에서
+        // 직접 한 번 읽는다. 실패해도 질문은 보낸다
+        val profile = userProfileDao.getProfile()
+        val blocks = runCatching {
+            val records = repository.getAllDailyRecordRoom().first()
+            val today = java.time.LocalDate.now().toString()
+            val latestInbody = inbodyRepository.observe().first().filterNot { it.isDummy }.maxByOrNull { it.measuredAt }
+            val passes = passRepository.observe().first().map { computePassUsage(it, records, today) }
+            Triple(
+                AiAskContext.recentDays(records, today, call.contextData),
+                AiAskContext.olderDays(records, today),
+                AiAskContext.profile(profile, latestInbody, passes, today)
+            )
+        }.getOrNull()
+        return AiAskRequest(
+            language = Locale.getDefault().toLanguageTag(),
+            timeZone = java.util.TimeZone.getDefault().id,
+            screenType = call.screenType,
+            screenTitle = call.screenTitle,
+            contextData = call.contextData,
+            recentData = blocks?.first,
+            olderData = blocks?.second,
+            profileData = blocks?.third,
+            // 설정의 목표·활동량·메모. 다른 AI 호출과 같은 기준을 쓴다
+            aiContext = AiContext.of(profile),
+            question = call.question,
+            history = history
+        )
+    }
+
+    // ── 운동 추천 (운동 칸 아래 "뭐 하지?") ───────────────────────────────
+    // 새 서버 함수 없이 AI 질문(askAiCoach)에 정해진 꼴로 물어 줄 단위로 가른다 (util/ExerciseSuggest.kt).
+    // 대화가 아니므로 AI 시트의 말풍선에는 남기지 않는다.
+    data class ExerciseSuggestState(
+        val loading: Boolean = false,
+        val reason: String = "",
+        val items: List<String> = emptyList(),
+        val error: String? = null
+    )
+
+    private val _exerciseSuggest = MutableStateFlow(ExerciseSuggestState())
+    val exerciseSuggest = _exerciseSuggest.asStateFlow()
+
+    /** 시트를 새로 열 때 지난 추천을 비운다. 받는 중이면 그대로 둔다 */
+    fun resetExerciseSuggest() {
+        if (!_exerciseSuggest.value.loading) _exerciseSuggest.value = ExerciseSuggestState()
+    }
+
+    /**
+     * @param sport 하려는 종목. 비면 AI가 고른다
+     * @param done 이미 한 운동. 있으면 그것을 보완할 추가 운동을 묻는다
+     * @param request 사용자가 적은 요구사항(시간·장소·아픈 곳 등). 비어도 된다
+     */
+    fun suggestExercise(sport: String, done: String, request: String, contextData: String) {
+        if (_exerciseSuggest.value.loading) return
+        _exerciseSuggest.value = ExerciseSuggestState(loading = true)
+        viewModelScope.launch {
+            _exerciseSuggest.value = try {
+                val sportText = sport.ifBlank { context.getString(R.string.suggest_q_any_sport) }
+                val goal = if (done.isBlank()) context.getString(R.string.suggest_q_main, sportText)
+                else context.getString(R.string.suggest_q_extra, done.take(80), sportText)
+                val call = AiAskCall(
+                    screenType = AiScreenTypes.DAILY_RECORD,
+                    screenTitle = context.getString(R.string.suggest_title),
+                    contextData = contextData,
+                    question = listOf(
+                        goal,
+                        if (request.isBlank()) "" else context.getString(R.string.suggest_q_request, request),
+                        context.getString(R.string.suggest_q_format)
+                    ).filter { it.isNotEmpty() }.joinToString(" ").take(AiScreenTypes.MAX_QUESTION)
+                )
+                val reply = geminiManager.askAiCoach(buildAiAskRequest(call, emptyList()))
+                val parsed = reply?.let { parseExerciseSuggestion(it.answer) }
+                if (reply != null) {
+                    _aiQuota.value = reply.remainingFreeCount?.let { AiAskQuota(remaining = it, limit = reply.limit ?: 0) }
+                }
+                if (parsed == null || (parsed.items.isEmpty() && parsed.reason.isBlank())) {
+                    ExerciseSuggestState(error = context.getString(R.string.ai_ask_error))
+                } else {
+                    ExerciseSuggestState(reason = parsed.reason, items = parsed.items)
+                }
+            } catch (e: AiAskLimitException) {
+                ExerciseSuggestState(error = context.getString(R.string.ai_ask_limit))
+            } catch (e: Exception) {
+                CrashReporter.report("suggestExercise", e)
+                ExerciseSuggestState(error = context.getString(R.string.ai_ask_error))
+            }
+        }
+    }
+
+    /** 고른 추천을 그 날짜의 운동 목표 하나로 저장한다 */
+    fun saveExerciseGoal(date: String, items: List<String>) {
+        if (items.isEmpty()) return
+        saveGoal(
+            GoalEntity(
+                id = java.util.UUID.randomUUID().toString(),
+                kind = GoalEntity.KIND_EXERCISE,
+                text = items.joinToString(", ").take(GoalEntity.MAX_TEXT),
+                date = date
+            )
+        )
+        toast(R.string.suggest_goal_saved, date)
+    }
+
     private fun sendAiAsk(call: AiAskCall, appendUser: Boolean) {
         // 방금 넣은 질문을 history에 또 넣지 않도록 보내기 전 목록으로 만든다
         val history = aiHistory().let { turns ->
@@ -675,36 +786,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _aiAsking.value = true
             try {
-                // 최근 30일(하루 줄)과 그 이전 전부(압축 줄)를 화면과 무관하게 항상 같이 보낸다. Room에 다 있어
-                // 서버가 저장소를 읽을 필요가 없다. allDailyRecord는 구독 화면이 없으면 비어 있을 수 있어 Flow에서
-                // 직접 한 번 읽는다. 실패해도 질문은 보낸다
-                val profile = userProfileDao.getProfile()
-                val blocks = runCatching {
-                    val records = repository.getAllDailyRecordRoom().first()
-                    val today = java.time.LocalDate.now().toString()
-                    val latestInbody = inbodyRepository.observe().first().filterNot { it.isDummy }.maxByOrNull { it.measuredAt }
-                    val passes = passRepository.observe().first().map { computePassUsage(it, records, today) }
-                    Triple(
-                        AiAskContext.recentDays(records, today, call.contextData),
-                        AiAskContext.olderDays(records, today),
-                        AiAskContext.profile(profile, latestInbody, passes, today)
-                    )
-                }.getOrNull()
-                val request = AiAskRequest(
-                    language = Locale.getDefault().toLanguageTag(),
-                    timeZone = java.util.TimeZone.getDefault().id,
-                    screenType = call.screenType,
-                    screenTitle = call.screenTitle,
-                    contextData = call.contextData,
-                    recentData = blocks?.first,
-                    olderData = blocks?.second,
-                    profileData = blocks?.third,
-                    // 설정의 목표·활동량·메모. 다른 AI 호출과 같은 기준을 쓴다
-                    aiContext = AiContext.of(profile),
-                    question = call.question,
-                    history = history
-                )
-                val reply = geminiManager.askAiCoach(request)
+                val reply = geminiManager.askAiCoach(buildAiAskRequest(call, history))
                 if (reply == null) {
                     _aiMessages.update { it + aiError() }
                 } else {
@@ -1089,6 +1171,7 @@ class MainViewModel @Inject constructor(
                     inbodyRepository.sync()
                     // 운동 이용권도 같은 이유로
                     passRepository.sync()
+                    goalRepository.sync()
 
                     // 💡 기존 사용자 문서를 조용히 보정한다. (앱을 켜기만 하면 적용되고 재로그인 불필요)
                     //    쓰기는 한 번으로 묶고, 실패해도 로그인 흐름을 막지 않는다.
@@ -1300,6 +1383,47 @@ class MainViewModel @Inject constructor(
                 toast(R.string.toast_pass_save_failed)
             }
         }
+    }
+
+    // ── 날짜별 목표 ─────────────────────────────────────────────
+    val goals: StateFlow<List<GoalEntity>> = goalRepository.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        // 목표가 추가·수정·달성·동기화될 때마다 다음 알림을 다시 건다. 앱을 켤 때도 한 번 돈다
+        viewModelScope.launch {
+            goalRepository.observe().collect { GoalReminder.reschedule(context, it) }
+        }
+    }
+
+    fun syncGoals() {
+        viewModelScope.launch { goalRepository.sync() }
+    }
+
+    fun saveGoal(goal: GoalEntity) {
+        viewModelScope.launch {
+            try {
+                goalRepository.save(goal)
+            } catch (e: Exception) {
+                CrashReporter.report("saveGoal", e)
+                toast(R.string.toast_goal_save_failed)
+            }
+        }
+    }
+
+    fun deleteGoal(id: String) {
+        viewModelScope.launch {
+            try {
+                goalRepository.delete(id)
+            } catch (e: Exception) {
+                CrashReporter.report("deleteGoal", e)
+                toast(R.string.toast_goal_save_failed)
+            }
+        }
+    }
+
+    fun setGoalReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch { GoalReminder.setEnabled(context, enabled, goalRepository.observe().first()) }
     }
 
     val totalNetCalories: StateFlow<Int> = visibleRecords
@@ -1542,6 +1666,8 @@ class MainViewModel @Inject constructor(
                 dailyRecordDao.clearAllDailyRecord()
                 userProfileDao.clearProfile()
                 inbodyRepository.clearLocal()
+                goalRepository.clearLocal()
+                GoalReminder.cancel(context)
                 calendarSync.clear()
                 _periodEvaluations.value = emptyMap()
                 loadedEvaluationKeys.clear()
@@ -1946,6 +2072,7 @@ class MainViewModel @Inject constructor(
                 withContext(Dispatchers.IO) {
                     repository.clearAllLocalData()
                 }
+                GoalReminder.cancel(context)
                 // 다음 계정이 이 계정의 캘린더에 쓰지 않도록 연동 설정도 지운다
                 calendarSync.clear()
                 // 메모리에 든 AI 평가도 비운다. 남의 평가가 다음 계정 패널에 보이면 안 된다
