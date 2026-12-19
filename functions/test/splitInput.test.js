@@ -35,6 +35,14 @@ test("splitItems - 경계인 콤마만 자른다", async (t) => {
             splitItems("반반치킨 (양념, 후라이드), 콜라"),
             ["반반치킨 (양념, 후라이드)", "콜라"]
         );
+        assert.deepEqual(
+            splitItems("만두 1인분 (6개)"),
+            ["만두 1인분 (6개)"]
+        );
+        assert.deepEqual(
+            splitItems("고구마 (삶은 것, 껍질 포함)"),
+            ["고구마 (삶은 것, 껍질 포함)"]
+        );
         // 사진 추출이 만드는 "개당" 표기도 괄호째로 보존돼야 한다
         assert.deepEqual(
             splitItems("오예스 3개 (개당 30g 171kcal), 우유 200ml"),
@@ -67,6 +75,91 @@ test("splitItems - 경계인 콤마만 자른다", async (t) => {
 
     await t.test("콤마 없는 한 항목은 그대로", () => {
         assert.deepEqual(splitItems("제육볶음 1인분"), ["제육볶음 1인분"]);
+    });
+});
+
+test("splitItems - 나눠 먹는 메뉴 목록은 메뉴마다 펼친다", async (t) => {
+    // 2026-12-18 저녁: 이 줄이 통째로 넘어가 모델이 메뉴 넷을 한 덩어리로 뭉치고
+    // sharedBy: 4를 붙여 서버가 4로 나누자 사용자 몫이 275kcal로 줄었다
+    await t.test("4명이서 나눠먹음(치킨, 피자, ...)을 메뉴별 항목으로 펼친다", () => {
+        assert.deepEqual(
+            splitItems("4명이서 나눠먹음(치킨, 피자, 모듬소시지, 아이스크림튀김), 맥주 600cc, 콜라 1캔"),
+            [
+                "치킨 (4명이서 나눠먹음)",
+                "피자 (4명이서 나눠먹음)",
+                "모듬소시지 (4명이서 나눠먹음)",
+                "아이스크림튀김 (4명이서 나눠먹음)",
+                "맥주 600cc",
+                "콜라 1캔"
+            ]
+        );
+    });
+
+    await t.test("함께·같이·쉐어·N명이서만 있는 접두어도 펼친다", () => {
+        assert.deepEqual(
+            splitItems("함께 나눠먹음(떡볶이, 순대)"),
+            ["떡볶이 (함께 나눠먹음)", "순대 (함께 나눠먹음)"]
+        );
+        assert.deepEqual(
+            splitItems("다 같이(치킨, 피자)"),
+            ["치킨 (다 같이)", "피자 (다 같이)"]
+        );
+        assert.deepEqual(
+            splitItems("쉐어(치킨, 피자)"),
+            ["치킨 (쉐어)", "피자 (쉐어)"]
+        );
+        assert.deepEqual(
+            splitItems("4명이서(치킨, 피자)"),
+            ["치킨 (4명이서)", "피자 (4명이서)"]
+        );
+        assert.deepEqual(
+            splitItems("네 명이서 나눠 먹음(치킨, 피자)"),
+            ["치킨 (네 명이서 나눠 먹음)", "피자 (네 명이서 나눠 먹음)"]
+        );
+    });
+
+    await t.test("전각 괄호·자릿수 콤마도 그대로 처리한다", () => {
+        assert.deepEqual(
+            splitItems("4명이서 나눠먹음（치킨, 피자）"),
+            ["치킨 (4명이서 나눠먹음)", "피자 (4명이서 나눠먹음)"]
+        );
+        assert.deepEqual(
+            splitItems("2명이서 나눠먹음(떡볶이, 아이스티 1,000ml)"),
+            ["떡볶이 (2명이서 나눠먹음)", "아이스티 1,000ml (2명이서 나눠먹음)"]
+        );
+    });
+
+    await t.test("메뉴 이름이 섞인 괄호는 부연 설명이라 펼치지 않는다", () => {
+        assert.deepEqual(
+            splitItems("같이 먹은 치킨 (양념, 후라이드)"),
+            ["같이 먹은 치킨 (양념, 후라이드)"]
+        );
+        assert.deepEqual(
+            splitItems("4명이서 치킨 (양념, 후라이드)"),
+            ["4명이서 치킨 (양념, 후라이드)"]
+        );
+        assert.deepEqual(
+            splitItems("치킨 (양념, 후라이드)"),
+            ["치킨 (양념, 후라이드)"]
+        );
+    });
+
+    await t.test("괄호 안이 메뉴 하나뿐이면 펼치지 않는다", () => {
+        assert.deepEqual(
+            splitItems("4명이서 나눠먹음(치킨)"),
+            ["4명이서 나눠먹음(치킨)"]
+        );
+        assert.deepEqual(
+            splitItems("만두 1인분 (6개)"),
+            ["만두 1인분 (6개)"]
+        );
+    });
+
+    await t.test("numberedLines에도 펼친 메뉴가 줄마다 나온다", () => {
+        assert.equal(
+            numberedLines("4명이서 나눠먹음(치킨, 피자), 콜라 1캔"),
+            "1. 치킨 (4명이서 나눠먹음)\n2. 피자 (4명이서 나눠먹음)\n3. 콜라 1캔"
+        );
     });
 });
 
