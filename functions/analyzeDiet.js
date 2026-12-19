@@ -11,6 +11,7 @@ const { normalizeInbody, resolveBmr, inbodyPromptLine } = require("./inbody");
 const { mergeDuplicateItems } = require("./mergeItems");
 const { numberedLines } = require("./splitInput");
 const { settleItemKcal } = require("./shareItems");
+const { parseRemarkShares, applyRemarkShares } = require("./remarkShare");
 const { mealCalories, mealMacros } = require("./dailyTotals");
 const { implausibleItems, statedKcals } = require("./kcalCheck");
 const { implausibleExercises } = require("./exerciseCheck");
@@ -160,21 +161,43 @@ const genderText = isMale ? '남성' : '여성';
         // 항목 경계를 모델에게 맡기지 않는다. 콤마 해석을 서버가 끝내고
         // 번호 붙은 줄로 넘긴다 — 통짜 문자열을 주면 경계 추측이 매번 흔들렸다 (splitInput.js 참고)
         const IN = "              ";
-        const mealsBlock = [
-            ["아침", breakfast],
-            ["점심", lunch],
-            ["저녁", dinner],
-            ["간식", snack]
-        ].map(([label, text]) => `${IN}[${label}]\n${numberedLines(text, IN)}`).join("\n");
-        const exerciseBlock = numberedLines(exerciseInput, IN);
 
         // 비고는 항목이 아니라 항목에 대한 설명이라 번호를 붙이지 않는다.
         // 줄만 들여쓰기해서 데이터 블록 안에 놓는다. 비어 있으면 "(없음)"으로 못박는다 —
         // "- 비고: " 뒤가 빈 채로 나가면 모델이 다음 줄을 비고로 읽는 일이 있다
         const remarkText = String(remark || "").trim();
+
+        // 비고에 "저녁은 둘이 먹음"처럼 끼니 전체 나눠 먹기가 적혀 있으면 서버가 먼저 읽는다.
+        // 모델이 놓쳐도 1/N 계산이 빠지지 않도록 프롬프트의 항목 줄과 비고 블록에 분명히 적고,
+        // 응답 뒤 applyRemarkShares로 sharedBy를 보정한다 (remarkShare.js 참고)
+        const remarkShares = parseRemarkShares(remarkText);
+        const REMARK_MEAL_LABELS = { breakfast: "아침", lunch: "점심", dinner: "저녁", snack: "간식" };
+        const remarkShareTag = (key) => {
+            const count = remarkShares[key];
+            return count >= 2
+                ? `  ← 비고: 이 끼니 전체를 ${count}명이 나눠 먹음 (모든 항목에 sharedBy: ${count})`
+                : "";
+        };
+
+        const mealsBlock = [
+            ["아침", breakfast, "breakfast"],
+            ["점심", lunch, "lunch"],
+            ["저녁", dinner, "dinner"],
+            ["간식", snack, "snack"]
+        ].map(([label, text, key]) => `${IN}[${label}]${remarkShareTag(key)}\n${numberedLines(text, IN)}`).join("\n");
+        const exerciseBlock = numberedLines(exerciseInput, IN);
+
         const remarkBlock = remarkText
             ? remarkText.split("\n").map((line) => `${IN}${line}`).join("\n")
             : `${IN}(없음)`;
+
+        // 서버가 비고에서 읽은 끼니별 나눠 먹기. 모델이 비고를 놓치는 일이 있어(12-19 사례)
+        // 프롬프트에 한 번 더 박아 둔다
+        const remarkShareBlock = Object.keys(remarkShares).length > 0
+            ? `\n            - 비고에서 읽은 끼니별 나눠 먹기: ${Object.entries(remarkShares)
+                  .map(([key, count]) => `${REMARK_MEAL_LABELS[key]} ${count}명`)
+                  .join(", ")} — 해당 끼니의 **모든 항목**에 sharedBy를 담으십시오`
+            : "";
 
 const prompt = `
             당신은 15년 경력의 [베테랑 전문 다이어트 영양사]입니다.
@@ -190,7 +213,7 @@ ${exerciseBlock}
             - 걸음 수: ${stepCount}보 (0이면 걸음 데이터 없음)
             - 목표 권장 칼로리: 하루 ${recommendedCalories} kcal 섭취 권장
             - 비고 (사용자가 위 항목들에 대해 따로 적은 설명·요청):
-${remarkBlock}
+${remarkBlock}${remarkShareBlock}
 
             [분석 및 응답 지침] - **Lite 모델 최적화 버전**
             0. **항목 경계 (서버가 이미 나눴습니다)**:
@@ -221,6 +244,11 @@ ${remarkBlock}
                  운동 강도, 시간 등 무엇이든 해당합니다.
                  (예: "삼겹살 비계는 떼고 먹었다" → 삼겹살 항목의 지방과 열량을 그만큼 낮춥니다)
                - 비고가 여러 항목에 걸치면 해당하는 항목 **모두**에 반영하십시오.
+               - 비고에 "저녁은 둘이 먹음"처럼 **끼니 전체**를 몇 명이 나눠 먹었다고 적혀 있으면
+                 (예: "저녁은 둘이 먹음", "점심 3명이서 나눠먹음", "둘이서 먹은 저녁", "아침, 점심 둘이 먹음"),
+                 그 끼니의 **모든 항목**에 sharedBy를 담으십시오. 끼니가 불분명하거나
+                 "저녁 중 닭강정만 둘이 먹음"처럼 **일부 메뉴만** 지칭했으면 끼니 전체에 담지 말고,
+                 "혼자·각자·따로 먹음", "안 나눠먹음"이면 sharedBy를 담지 마십시오
                - 비고에 적힌 것이 위 항목 어디에도 없는 음식이면, 사용자가 그것도 먹었다는
                  뜻일 때만 새 항목으로 넣으십시오. 가장 어울리는 끼니에 넣습니다.
                - 비고가 "이렇게 계산해 달라"는 **요청**이면 그대로 따르십시오.
@@ -487,9 +515,14 @@ ${remarkBlock}
         const stated = statedKcals([breakfast, lunch, dinner, snack]);
         const implausible = implausibleItems(data, stated);
 
+        // 모델이 비고의 끼니 전체 나눠 먹기를 놓쳤으면 서버가 sharedBy를 채운다.
+        // 이미 모델이 sharedBy >= 2를 담았거나 이름에 몫 표시가 붙은 항목은 건드리지 않는다
+        // (중복 나눗셈 금지). 채운 뒤 settleItemKcal이 그대로 1/N로 나눈다 (remarkShare.js 참고)
+        const remarkCalcLog = applyRemarkShares(data, remarkText);
+
         // 개수 곱셈과 나눠 먹은 몫 나눗셈은 서버가 한다.
         // 모델은 한 단위 열량·개수·사람 수만 담는다 (shareItems.js 참고)
-        const calcLog = settleItemKcal(data);
+        const calcLog = [...remarkCalcLog, ...settleItemKcal(data)];
 
         // 모델이 "코카콜라 2개"를 같은 이름 두 줄로 쪼개 놓는 일이 잦다.
         // 합계는 맞지만 리포트에 같은 메뉴가 두 번 뜨므로 한 줄로 합친다.
