@@ -14,6 +14,33 @@
 
 ---
 
+## v1.21.0 (b80) — 2026-12-19
+
+### 스토어 문구
+
+알림 설정과 구글 캘린더 연동 설정이 계정에 저장됩니다. 앱을 다시 설치하거나 휴대폰을 바꿔도 로그인하면 쓰던 설정이 돌아옵니다.
+
+인터넷이 끊긴 상태에서 칼로리를 고쳐도 화면에 바로 반영되고, 다시 연결되면 저장됩니다.
+
+오늘 정산을 마쳤는데도 정산 알림이 오던 문제와, 앱을 다시 설치한 뒤 알림이 울리지 않던 문제를 고쳤습니다.
+
+### 상세 내역
+
+- **알림 스위치를 계정에 저장** (`NotificationSettingsRepository`, `NotificationSettings`)
+  - `users/{uid}/preferences/notifications`. 설치 후 처음 로그인했을 때 한 번만 받고, 그 뒤로는 기기 값이 기준이다.
+  - 맞췄다는 표시에 설치 시각을 넣어, 자동 백업이 옛 표시를 되살려도 다시 받는다.
+  - 복원한 알림이 켜져 있는데 알림 권한이 없으면 메인 화면에서 바로 묻는다.
+- **캘린더 연동 설정을 계정에 저장** (`GoogleCalendarSync.restoreSettingsOnce`, `CalendarSettings`)
+  - `users/{uid}/preferences/calendar`. 구글 승인이 살아 있고 캘린더를 읽을 수 있을 때만 켠다. 로그아웃 뒤 다시 로그인해도 돌아온다.
+  - 이 버전 전에 켜 둔 설정은 계정에 없으므로, 업데이트한 뒤 앱을 한 번 열어야 올라간다.
+- **지난 날짜를 다시 분석하면 리마인더가 울리던 문제** (`DailyReminder.lastRecordedAfter`): 오늘 정산만 기록한다.
+- **백업 복원 뒤 리마인더가 안 울리던 문제** (`DailyReminder.ensureScheduled`): 앱을 켤 때 빠진 예약을 다시 건다.
+- **오프라인 kcal 수정** (`saveLocalFirst`): Room에 먼저 쓰고 서버는 5초까지만 기다린다. 서버가 거절하면 되돌린다.
+- **구매 확인 재시도** (`BillingManager.acknowledge`, `retryWithBackoff`): 2·4·8초 간격으로 다시 시도하고, 끝내 실패하면 다음 실행 때 이어서 한다.
+- 테스트 `DailyReminderTest`, `SaveLocalFirstTest`, `RetryWithBackoffTest`, `NotificationSettingsTest`, `CalendarSettingsTest` 추가.
+
+---
+
 ## 서버 2026-12-19 — 나눠 먹는 메뉴 목록을 메뉴마다 펼쳐 넘긴다
 
 앱 배포 불필요. 앱은 지금처럼 통짜 문자열을 보내고, 서버가 프롬프트 직전에 나눈다.
