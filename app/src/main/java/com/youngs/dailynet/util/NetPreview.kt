@@ -48,7 +48,7 @@ object NetPreview {
      * 강도도 AI를 또 부르지 않고 셀 수 있다. 같은 운동은 가장 최근 강도를 쓴다.
      * 강도가 없는 항목(걸음, b53 이전 기록)은 셀 수 없어 뺀다.
      */
-    fun pastSports(records: List<DailyRecordModel>, limit: Int = 6): List<Sport> =
+    fun pastSports(records: List<DailyRecordModel>, limit: Int = 20): List<Sport> =
         records.filter { it.analysisDetail != null }
             .sortedByDescending { it.date }
             .take(RECENT_RECORDS)

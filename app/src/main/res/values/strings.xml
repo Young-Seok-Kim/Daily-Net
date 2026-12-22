@@ -722,7 +722,6 @@
     <string name="preview_minutes_value">%1$d min · -%2$,d kcal</string>
     <string name="preview_food">Eat more</string>
     <string name="preview_food_value">+%1$,d kcal</string>
-    <string name="preview_menu">%1$s %2$,d</string>
     <string name="preview_need_weight">Log your weight to preview steps and workouts too.</string>
     <string name="preview_run">Running</string>
     <string name="preview_strength">Strength</string>
@@ -744,6 +743,10 @@
     <string name="preview_food_input">Other food, e.g. a bowl of ramen</string>
     <string name="preview_use">Add</string>
     <string name="preview_ask">Ask AI</string>
+    <string name="preview_similar_title">Is it one of these?</string>
+    <string name="preview_similar_note">Picking one uses the value from before, with no AI question.</string>
+    <string name="preview_similar_ask">Ask AI about \"%1$s\"</string>
+    <string name="preview_similar_ask_note">Uses 1 AI question</string>
     <string name="preview_ask_note">Uses 1 AI question only for something new</string>
     <string name="preview_ask_unknown">Couldn\'t work that out. Try writing it another way.</string>
     <string name="preview_mets_ai">Uses the intensity AI chose (%1$s METs)</string>

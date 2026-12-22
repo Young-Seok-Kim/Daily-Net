@@ -3,6 +3,7 @@ package com.youngs.dailynet.ui.view
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import kotlin.math.cbrt
@@ -46,6 +47,9 @@ class NetScaleArt(
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    // 글자 크기 1로 그리면 뭉개지므로 크게 잡고 캔버스를 줄인다
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { textSize = 100f }
+    private val bounds = Rect()
     private val path = Path()
     private val rect = RectF()
 
@@ -97,7 +101,7 @@ class NetScaleArt(
             canvas.save()
             canvas.translate(x - PAN + 6f + slot * (i + 0.5f), panY - (1 - drop * drop) * 105f)
             canvas.scale(size, size)
-            icon(canvas, item.kind)
+            if (item.emoji == null || !emoji(canvas, item.emoji)) icon(canvas, item.kind)
             canvas.restore()
         }
 
@@ -120,6 +124,19 @@ class NetScaleArt(
         text.textSize = 17f
         text.color = palette.text
         canvas.drawText(formatKcal(if (burn) frame.burned else frame.intake), x, panY + 45f, text)
+    }
+
+    /** 이모지를 폭 1, 바닥 y=0에 맞춰 그린다. 이 기기 글꼴에 없는 이모지면 그리지 않고 false */
+    private fun emoji(canvas: Canvas, value: String): Boolean {
+        if (!glyph.hasGlyph(value)) return false
+        glyph.getTextBounds(value, 0, value.length, bounds)
+        if (bounds.isEmpty) return false
+        canvas.save()
+        val scale = 0.96f / maxOf(bounds.width(), bounds.height())
+        canvas.scale(scale, scale)
+        canvas.drawText(value, -bounds.exactCenterX(), -bounds.bottom.toFloat(), glyph)
+        canvas.restore()
+        return true
     }
 
     /** 폭 1, 바닥 y=0 기준 그림 */

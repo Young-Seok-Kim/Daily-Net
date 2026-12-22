@@ -1,6 +1,7 @@
 package com.youngs.dailynet.ui.view
 
 import com.youngs.dailynet.data.model.AnalysisDetail
+import com.youngs.dailynet.util.ScaleEmoji
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -19,19 +20,20 @@ enum class ScaleKind(val isBurn: Boolean) {
     BMR(true), STEPS(true), WORKOUT(true)
 }
 
-data class ScaleItem(val kind: ScaleKind, val kcal: Int)
+/** @param emoji 이름에 맞는 그림([ScaleEmoji]). 없으면 [kind]마다 정해 둔 그림을 그린다 */
+data class ScaleItem(val kind: ScaleKind, val kcal: Int, val emoji: String? = null)
 
 /** 저울에 올릴 것. 먹은 것을 끼니 순으로, 그다음 기초대사·걸음·운동. 0kcal은 올리지 않는다 */
 fun scaleItemsOf(detail: AnalysisDetail): List<ScaleItem> {
     val (steps, workouts) = detail.exercises.partition { DailyReceiptBuilder.isStepsItem(it.name) }
     return listOf(
-        ScaleItem(ScaleKind.BREAKFAST, detail.calories.breakfast),
-        ScaleItem(ScaleKind.LUNCH, detail.calories.lunch),
-        ScaleItem(ScaleKind.DINNER, detail.calories.dinner),
-        ScaleItem(ScaleKind.SNACK, detail.calories.snack),
+        ScaleItem(ScaleKind.BREAKFAST, detail.calories.breakfast, ScaleEmoji.of(detail.meals.breakfast, ScaleEmoji::food)),
+        ScaleItem(ScaleKind.LUNCH, detail.calories.lunch, ScaleEmoji.of(detail.meals.lunch, ScaleEmoji::food)),
+        ScaleItem(ScaleKind.DINNER, detail.calories.dinner, ScaleEmoji.of(detail.meals.dinner, ScaleEmoji::food)),
+        ScaleItem(ScaleKind.SNACK, detail.calories.snack, ScaleEmoji.of(detail.meals.snack, ScaleEmoji::food)),
         ScaleItem(ScaleKind.BMR, detail.bmr),
         ScaleItem(ScaleKind.STEPS, steps.sumOf { it.kcal }),
-        ScaleItem(ScaleKind.WORKOUT, workouts.sumOf { it.kcal })
+        ScaleItem(ScaleKind.WORKOUT, workouts.sumOf { it.kcal }, ScaleEmoji.of(workouts, ScaleEmoji::sport))
     ).filter { it.kcal > 0 }
 }
 

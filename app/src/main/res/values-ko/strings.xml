@@ -720,7 +720,6 @@
     <string name="preview_minutes_value">%1$d분 · -%2$,d kcal</string>
     <string name="preview_food">더 먹기</string>
     <string name="preview_food_value">+%1$,d kcal</string>
-    <string name="preview_menu">%1$s %2$,d</string>
     <string name="preview_need_weight">체중을 적으면 걸음과 운동도 미리 볼 수 있어요.</string>
     <string name="preview_run">달리기</string>
     <string name="preview_strength">근력운동</string>
@@ -742,6 +741,10 @@
     <string name="preview_food_input">다른 음식 (예: 마라탕 한 그릇)</string>
     <string name="preview_use">넣기</string>
     <string name="preview_ask">AI로 계산</string>
+    <string name="preview_similar_title">이 중에 있나요?</string>
+    <string name="preview_similar_note">고르면 전에 나온 값을 쓰고 AI 질문은 쓰지 않아요.</string>
+    <string name="preview_similar_ask">\"%1$s\" 새로 AI로 계산</string>
+    <string name="preview_similar_ask_note">AI 질문 1회를 써요</string>
     <string name="preview_ask_note">처음 적는 것만 AI 질문 1회를 써요</string>
     <string name="preview_ask_unknown">값을 알아내지 못했어요. 다르게 적어 보세요.</string>
     <string name="preview_mets_ai">AI가 정한 강도로 계산해요 (%1$s METs)</string>

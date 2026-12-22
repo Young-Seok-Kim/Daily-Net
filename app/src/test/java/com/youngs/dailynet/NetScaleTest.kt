@@ -12,6 +12,7 @@ import com.youngs.dailynet.ui.view.previewItems
 import com.youngs.dailynet.ui.view.scaleItemsOf
 import com.youngs.dailynet.ui.view.weekKgText
 import com.youngs.dailynet.util.NetPreview
+import com.youngs.dailynet.util.PreviewFood
 import com.youngs.dailynet.util.PreviewLookup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -87,6 +88,17 @@ class NetScaleTest {
     }
 
     @Test
+    fun `적는 글자가 든 항목만 남기고 없으면 null`() {
+        val menu = listOf("치킨 반 마리", "닭가슴살", "Chicken salad")
+        fun find(typed: String) = PreviewLookup.matching(menu, typed) { it }
+        assertEquals(listOf("치킨 반 마리"), find("치킨"))
+        assertEquals(listOf("치킨 반 마리"), find("치킨반"))
+        assertEquals(listOf("Chicken salad"), find("chicken"))
+        assertNull(find(" "))
+        assertNull(find("마라탕"))
+    }
+
+    @Test
     fun `더한 만큼만 순칼로리가 바뀐다`() {
         val same = NetPreview.apply(detail, 70f, NetPreview.Extra(mets = 4.3))
         assertEquals(detail.totals.net, same.net)
@@ -141,7 +153,7 @@ class NetScaleTest {
         assertEquals(90, PreviewLookup.minutesOf("클라이밍 1시간 30분"))
         assertEquals(0, PreviewLookup.minutesOf("클라이밍"))
         assertEquals("클라이밍", NetPreview.sportName("클라이밍 1시간 30분"))
-        assertTrue(PreviewLookup.sameName("실내 클라이밍", "실내클라이밍"))
+        assertEquals("실내 클라이밍", PreviewLookup.sameFood(listOf(PreviewFood("실내 클라이밍", 1)), "실내클라이밍")?.name)
     }
 
     @Test
