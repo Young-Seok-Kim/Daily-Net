@@ -1,10 +1,13 @@
 package com.youngs.dailynet
 
+import com.youngs.dailynet.ui.theme.LightNetColors
+import com.youngs.dailynet.ui.view.weekdayColor
 import com.youngs.dailynet.util.HolidayCalendar
 import com.youngs.dailynet.util.holidayCalendarIds
 import com.youngs.dailynet.util.isPublicHoliday
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -119,5 +122,27 @@ class HolidayProviderTest {
     fun `한국 캘린더와 직접 만든 휴일 캘린더는 함께 쓰고 다른 나라 캘린더는 뺀다`() {
         val custom = HolidayCalendar(id = 6L, displayName = "회사 휴일", ownerAccount = "me@gmail.com")
         assertEquals(listOf(1L, 6L), holidayCalendarIds(listOf(us, korean, custom, work)))
+    }
+
+    // --- weekdayColor: 목록·차트의 날짜 글씨 색 ---
+
+    @Test
+    fun `일요일은 빨간 날 글씨 색이다`() {
+        // 2026-12-20은 일요일
+        assertEquals(LightNetColors.sunday, weekdayColor("2026-12-20", emptySet(), LightNetColors))
+    }
+
+    @Test
+    fun `공휴일은 평일이어도 빨간 날 글씨 색이다`() {
+        assertEquals(LightNetColors.sunday, weekdayColor("2026-12-25", setOf("2026-12-25"), LightNetColors))
+        assertEquals(LightNetColors.sunday, weekdayColor("2026-12-24", setOf("2026-12-24"), LightNetColors))
+    }
+
+    @Test
+    fun `토요일은 파란 글씨 색이고 평일은 기본색이다`() {
+        assertEquals(LightNetColors.saturday, weekdayColor("2026-12-19", emptySet(), LightNetColors))
+        assertNull(weekdayColor("2026-12-18", emptySet(), LightNetColors))
+        // 다른 날짜가 공휴일 집합에 있어도 그 날은 기본색이다
+        assertNull(weekdayColor("2026-12-22", setOf("2026-12-25"), LightNetColors))
     }
 }

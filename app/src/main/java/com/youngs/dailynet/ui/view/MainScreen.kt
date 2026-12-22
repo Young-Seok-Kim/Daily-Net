@@ -324,6 +324,32 @@ fun MainScreen(
     val missionBoard by mainViewModel.missionBoard.collectAsState()
     val isLoggingOut by mainViewModel.isLoggingOut.collectAsState()
     val context = LocalContext.current
+
+    // 기기 캘린더(구글 '대한민국의 휴일' 등)에서 공휴일 로드 → 트렌드 차트·기록 목록의 날짜 색에 반영.
+    // 화면 위에서 한 번만 읽어 두 곳(차트·목록)이 같은 값을 쓴다.
+    var calendarHolidays by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var calPermTry by remember { mutableIntStateOf(0) }
+    val calendarPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) calPermTry++ }
+    LaunchedEffect(calPermTry) {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.READ_CALENDAR
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            calendarPermLauncher.launch(Manifest.permission.READ_CALENDAR)
+            return@LaunchedEffect
+        }
+        calendarHolidays = withContext(Dispatchers.IO) {
+            val c = Calendar.getInstance()
+            c.add(Calendar.YEAR, -1)
+            val start = c.timeInMillis
+            c.add(Calendar.YEAR, 2)
+            val end = c.timeInMillis
+            HolidayProvider(context).getHolidays(start, end)
+        }
+    }
+
     if (showLogoutConfirm) {
         LogoutConfirmDialog(
             onConfirm = {
@@ -438,6 +464,7 @@ fun MainScreen(
                     item {
                         RecentTrendChart(
                             records = dailyRecords,
+                            calendarHolidays = calendarHolidays,
                             onDayClick = onNavigateToDetail,
                             scrollState = mainViewModel.trendChartState,
                             monthsBack = mainViewModel.trendChartMonthsBack,
@@ -585,6 +612,9 @@ fun MainScreen(
                     DailyRecordHistoryItem(
                         item = item,
                         showTopLine = !underDivider,
+                        // 날짜 글씨: 일요일·법정 공휴일 빨강 / 토요일 파랑 / 평일 기본색
+                        // (왼쪽 막대·오른쪽 숫자는 칼로리 적자·흑자 색 그대로)
+                        dayColor = weekdayColor(item.date, calendarHolidays, DnTheme.net),
                         onClick = { onNavigateToDetail(item.date) },
                         onLongClick = { selectedDateToDelete = item.date }
                     )
@@ -1259,6 +1289,7 @@ const val DAILY_GOAL_KCAL = 500
 @Composable
 fun RecentTrendChart(
     records: List<DailyRecordModel>,
+    calendarHolidays: Set<String>,
     onDayClick: (String) -> Unit,
     scrollState: LazyListState,
     monthsBack: Int,
@@ -1272,30 +1303,6 @@ fun RecentTrendChart(
     }
     // 열림/닫힘 상태를 저장해 앱 재실행 시에도 유지
     var expanded by remember { mutableStateOf(prefs.getBoolean(Constants.KEY_TREND_EXPANDED, true)) }
-
-    // 기기 캘린더(구글 '대한민국의 휴일' 등)에서 공휴일 로드 → 색상에 반영
-    var calendarHolidays by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var calPermTry by remember { mutableIntStateOf(0) }
-    val calendarPermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) calPermTry++ }
-    LaunchedEffect(calPermTry) {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.READ_CALENDAR
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            calendarPermLauncher.launch(Manifest.permission.READ_CALENDAR)
-            return@LaunchedEffect
-        }
-        calendarHolidays = withContext(Dispatchers.IO) {
-            val c = Calendar.getInstance()
-            c.add(Calendar.YEAR, -1)
-            val start = c.timeInMillis
-            c.add(Calendar.YEAR, 2)
-            val end = c.timeInMillis
-            HolidayProvider(context).getHolidays(start, end)
-        }
-    }
 
     // 이번 달부터 monthsBack 달 전까지를 표시한다. (records는 최신순 DESC)
     // 왼쪽 끝(과거)까지 밀면 아래 LaunchedEffect가 한 달치씩 더 붙여준다.
@@ -1542,7 +1549,9 @@ fun DailyRecordHistoryItem(
     item: DailyRecordModel,
     showTopLine: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    /** 날짜 글씨 색. 일요일·법정 공휴일=빨강, 토요일=파랑, 평일=null(기본 글색) */
+    dayColor: Color? = null
 ) {
     val dayOfWeekText = getDayOfWeekText(item.date)
     val net = DnTheme.net
@@ -1574,6 +1583,7 @@ fun DailyRecordHistoryItem(
             Text(
                 text = "${monthDayText(item.date)} $dayOfWeekText",
                 style = MaterialTheme.typography.titleMedium.tabular(),
+                color = dayColor ?: Color.Unspecified,
                 modifier = Modifier.weight(1f)
             )
             if (item.hasExercise) {
