@@ -28,7 +28,16 @@ data class ScalePalette(
  * Compose가 아니라 android.graphics.Canvas로 그린다. 공유 영상은 화면 밖에서 그려야 해서
  * 화면과 영상이 그림 하나를 같이 쓰려면 이쪽이어야 한다 (DailyReceiptImage와 같은 이유).
  */
-class NetScaleArt(private val palette: ScalePalette, private val inLabel: String, private val outLabel: String) {
+class NetScaleArt(
+    private val palette: ScalePalette,
+    private val inLabel: String,
+    private val outLabel: String,
+    /** 낮은 저울. 접시 아래 글자를 빼고 줄과 기둥을 줄인다. 합계는 화면이 옆에 따로 적는다 */
+    private val compact: Boolean = false
+) {
+
+    private val hang = if (compact) 62f else 92f
+    private val floor = if (compact) COMPACT_HEIGHT - 6f else 232f
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -46,11 +55,11 @@ class NetScaleArt(private val palette: ScalePalette, private val inLabel: String
 
         // 받침과 기둥
         fill.color = palette.metal
-        rect.set(CX - 46f, 222f, CX + 46f, 232f)
+        rect.set(CX - 46f, floor - 10f, CX + 46f, floor)
         canvas.drawRoundRect(rect, 5f, 5f, fill)
-        rect.set(CX - 28f, 214f, CX + 28f, 224f)
+        rect.set(CX - 28f, floor - 18f, CX + 28f, floor - 8f)
         canvas.drawRoundRect(rect, 5f, 5f, fill)
-        rect.set(CX - 4f, PIVOT_Y, CX + 4f, 218f)
+        rect.set(CX - 4f, PIVOT_Y, CX + 4f, floor - 14f)
         canvas.drawRoundRect(rect, 4f, 4f, fill)
 
         val rad = Math.toRadians(frame.angle.toDouble())
@@ -71,7 +80,7 @@ class NetScaleArt(private val palette: ScalePalette, private val inLabel: String
     }
 
     private fun side(canvas: Canvas, x: Float, y: Float, frame: ScaleFrame, burn: Boolean) {
-        val panY = y + HANG
+        val panY = y + hang
         stroke.color = palette.line
         stroke.strokeWidth = 1.4f
         canvas.drawLine(x, y, x - PAN, panY, stroke)
@@ -102,6 +111,7 @@ class NetScaleArt(private val palette: ScalePalette, private val inLabel: String
         path.close()
         canvas.drawPath(path, fill)
 
+        if (compact) return
         text.typeface = Typeface.DEFAULT
         text.textSize = 11.5f
         text.color = palette.subText
@@ -219,10 +229,10 @@ class NetScaleArt(private val palette: ScalePalette, private val inLabel: String
     companion object {
         const val WIDTH = 360f
         const val HEIGHT = 238f
+        const val COMPACT_HEIGHT = 156f
         private const val CX = WIDTH / 2
         private const val PIVOT_Y = 42f
         private const val ARM = 106f
-        private const val HANG = 92f
         private const val PAN = 58f
     }
 }

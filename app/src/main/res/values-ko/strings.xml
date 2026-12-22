@@ -524,9 +524,6 @@
     <string name="macro_carb_full">탄수화물</string>
     <string name="macro_protein_full">단백질</string>
     <string name="macro_fat_full">지방</string>
-    <string name="report_summary_in">IN</string>
-    <string name="report_summary_out">OUT</string>
-    <string name="report_summary_net">NET</string>
     <string name="report_intake_vs">권장 %1$d kcal 대비</string>
     <string name="report_goal_guide">목표 가이드</string>
     <string name="report_vs_recommended">권장 섭취량 대비</string>
@@ -708,7 +705,6 @@
     </string-array>
 
     <!-- 칼로리 저울 · 더 하면/더 먹으면 미리보기 · 저울 영상 공유 -->
-    <string name="scale_title">오늘의 저울</string>
     <string name="scale_in">먹은 것</string>
     <string name="scale_out">쓴 것</string>
     <string name="scale_desc">먹은 것 %1$d kcal, 쓴 것 %2$d kcal, 순칼로리 %3$d kcal. 누르면 다시 재생합니다.</string>

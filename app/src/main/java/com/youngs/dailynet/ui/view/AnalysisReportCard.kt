@@ -51,8 +51,8 @@ data class ReportEditTarget(
 /**
  * 분석 결과를 구조(AnalysisDetail)에서 카드로 그린 리포트.
  *
- * 순서: 요약 스트립(IN/OUT/NET + 권장 대비) → 끼니 카드 4장 → 운동 카드 → 목표 가이드
- * → 일주일 예상 → 총평 → 저울.
+ * 순서: 요약(저울 + 순칼로리 + 권장 대비) → 끼니 카드 4장 → 운동 카드 → 목표 가이드
+ * → 일주일 예상 → 총평.
  * 예전에는 같은 구조를 "   • 항목명", "[탄 | 단 | 지]" 같은 문자열로 조판해 메모장처럼 보였다.
  *
  * 텍스트 대신 구조로 그리는 이유는 하나다 — 항목을 눌러 kcal을 고칠 수 있어야 하고,
@@ -95,7 +95,7 @@ fun AnalysisReport(
             }
         }
 
-        SummaryStrip(detail)
+        SummaryScaleCard(detail = detail, play = playScale, onPreview = onPreview)
 
         MealCard(
             title = stringResource(R.string.report_breakfast),
@@ -164,71 +164,6 @@ fun AnalysisReport(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp)
         )
-
-        NetScaleCard(detail = detail, play = playScale, onPreview = onPreview)
-    }
-}
-
-/** 맨 위: IN / OUT / NET 세 칸 + 권장 섭취 대비 진행 바 */
-@Composable
-private fun SummaryStrip(detail: AnalysisDetail) {
-    val net = DnTheme.net
-    val intake = detail.totals.intake
-    val rec = detail.recommended.calories
-    val ratio = if (rec <= 0) 0f else (intake.toFloat() / rec).coerceIn(0f, 1f)
-    val over = rec > 0 && intake > rec
-
-    DnCard(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            StatCell(
-                label = stringResource(R.string.report_summary_in),
-                value = String.format(Locale.getDefault(), "%,d", intake),
-                modifier = Modifier.weight(1f)
-            )
-            StatCell(
-                label = stringResource(R.string.report_summary_out),
-                value = String.format(Locale.getDefault(), "%,d", detail.totals.burned),
-                modifier = Modifier.weight(1f)
-            )
-            StatCell(
-                label = stringResource(R.string.report_summary_net),
-                value = String.format(Locale.getDefault(), "%,d", detail.totals.net),
-                valueColor = net.of(detail.totals.net),
-                modifier = Modifier.weight(1f)
-            )
-        }
-        if (rec > 0) {
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.report_intake_vs, rec),
-                    style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = stringResource(if (over) R.string.report_over else R.string.report_under),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (over) net.surplus else net.deficit
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(DnDimens.BarThin)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(ratio)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(if (over) net.coral else net.mint)
-                )
-            }
-        }
     }
 }
 

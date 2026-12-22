@@ -526,9 +526,6 @@
     <string name="macro_carb_full">Carbs</string>
     <string name="macro_protein_full">Protein</string>
     <string name="macro_fat_full">Fat</string>
-    <string name="report_summary_in">IN</string>
-    <string name="report_summary_out">OUT</string>
-    <string name="report_summary_net">NET</string>
     <string name="report_intake_vs">vs. recommended %1$d kcal</string>
     <string name="report_goal_guide">Target guide</string>
     <string name="report_vs_recommended">vs. recommended intake</string>
@@ -710,7 +707,6 @@
     </string-array>
 
     <!-- 칼로리 저울 · 더 하면/더 먹으면 미리보기 · 저울 영상 공유 -->
-    <string name="scale_title">Today\'s scale</string>
     <string name="scale_in">Eaten</string>
     <string name="scale_out">Burned</string>
     <string name="scale_desc">Eaten %1$d kcal, burned %2$d kcal, net %3$d kcal. Tap to replay.</string>
