@@ -706,4 +706,48 @@
         <item>러닝</item>
         <item>홈트</item>
     </string-array>
+
+    <!-- 칼로리 저울 · 더 하면/더 먹으면 미리보기 · 저울 영상 공유 -->
+    <string name="scale_title">오늘의 저울</string>
+    <string name="scale_in">먹은 것</string>
+    <string name="scale_out">쓴 것</string>
+    <string name="scale_desc">먹은 것 %1$d kcal, 쓴 것 %2$d kcal, 순칼로리 %3$d kcal. 누르면 다시 재생합니다.</string>
+    <string name="preview_open">더 하면? 더 먹으면?</string>
+    <string name="preview_title">더 하면? 더 먹으면?</string>
+    <string name="preview_subtitle">밀어 보기만 하는 값이에요. 기록은 바뀌지 않아요.</string>
+    <string name="preview_reset">처음 값으로</string>
+    <string name="preview_delta">지금 %1$,d (%2$+,d)</string>
+    <string name="preview_week">이대로 7일이면 약 %1$s kg (참고용 추정)</string>
+    <string name="preview_steps">더 걷기</string>
+    <string name="preview_steps_value">%1$,d보 · -%2$,d kcal</string>
+    <string name="preview_minutes">더 운동하기</string>
+    <string name="preview_minutes_value">%1$d분 · -%2$,d kcal</string>
+    <string name="preview_food">더 먹기</string>
+    <string name="preview_food_value">+%1$,d kcal</string>
+    <string name="preview_menu">%1$s %2$,d</string>
+    <string name="preview_need_weight">체중을 적으면 걸음과 운동도 미리 볼 수 있어요.</string>
+    <string name="preview_walk">걷기</string>
+    <string name="preview_run">달리기</string>
+    <string name="preview_strength">근력운동</string>
+    <string name="preview_bike">자전거</string>
+    <string name="week_projection_title">오늘 같은 날이 7일이면</string>
+    <string name="week_projection_note">체중으로 치면 약 %1$s kg이에요. 참고용 추정이라 실제 변화와 다를 수 있어요.</string>
+    <string name="share_title">하루 결산 공유</string>
+    <string name="share_receipt_desc">끼니와 운동이 적힌 이미지</string>
+    <string name="share_video">저울 영상 공유</string>
+    <string name="share_video_desc">메뉴 이름 없이 저울과 합계만 나와요</string>
+    <string name="share_video_making">영상을 만들고 있어요</string>
+    <string name="share_video_failed">영상을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>
+    <string name="scale_video_title">오늘의 칼로리 결산</string>
+    <string name="preview_boxing">복싱</string>
+    <string name="preview_swim">수영</string>
+    <string name="preview_mets_past">내 기록에 남은 강도로 계산해요 (%1$s METs)</string>
+    <string name="preview_mets_basic">표준 강도로 계산해요 (%1$s METs)</string>
+    <string name="preview_sport_input">다른 운동 (예: 클라이밍 1시간)</string>
+    <string name="preview_food_input">다른 음식 (예: 마라탕 한 그릇)</string>
+    <string name="preview_use">넣기</string>
+    <string name="preview_ask">AI로 계산</string>
+    <string name="preview_ask_note">처음 적는 것만 AI 질문 1회를 써요</string>
+    <string name="preview_ask_unknown">값을 알아내지 못했어요. 다르게 적어 보세요.</string>
+    <string name="preview_mets_ai">AI가 정한 강도로 계산해요 (%1$s METs)</string>
 </resources>
