@@ -52,7 +52,7 @@ object PreviewLookup {
      * 적은 음식과 같은 것을 아는 음식에서 찾는다. 있으면 그때 값을 쓰고 AI를 부르지 않는다.
      *
      * "라면"과 "라면 한 그릇"은 같다. 양이 다르면("치킨"과 "치킨 반 마리") 열량이 달라지므로 같은 것으로
-     * 치지 않고, [similarFoods]로 보여주고 사용자가 고르게 한다.
+     * 치지 않고, [findFoods]로 보여주고 사용자가 고르게 한다.
      */
     fun sameFood(items: List<PreviewFood>, typed: String): PreviewFood? {
         items.firstOrNull { key(it.name) == key(typed) }?.let { return it }
@@ -62,27 +62,32 @@ object PreviewLookup {
         return items.firstOrNull { foodKey(it.name) == base && (amountOf(it.name) ?: ONE) == (amount ?: ONE) }
     }
 
-    /** 같지는 않지만 비슷한 음식. 양만 다른 것이 먼저, 이름에 적은 말이 든 것이 다음이다 */
-    fun similarFoods(items: List<PreviewFood>, typed: String): List<PreviewFood> =
-        similar(items, foodKey(typed)) { foodKey(it.name) }
-
-    /** 같지는 않지만 비슷한 운동 ("복싱" → "킥복싱") */
-    fun similarSports(items: List<NetPreview.Sport>, typed: String): List<NetPreview.Sport> =
-        similar(items, sportKey(typed)) { sportKey(it.name) }
-
-    private fun <T> similar(items: List<T>, wanted: String, keyOf: (T) -> String): List<T> {
-        if (wanted.isEmpty()) return emptyList()
-        return items.filter { wanted in keyOf(it) }.sortedByDescending { keyOf(it) == wanted }.take(MAX_SIMILAR)
-    }
-
-    private const val MAX_SIMILAR = 5
-
     /** 적은 운동과 같은 것. 시간은 따로 재므로 이름만 본다 ("자전거 타기" → "자전거") */
     fun sameSport(items: List<NetPreview.Sport>, typed: String): NetPreview.Sport? {
         val wanted = sportKey(typed)
         if (wanted.isEmpty()) return null
         return items.firstOrNull { key(it.name) == key(typed) } ?: items.firstOrNull { sportKey(it.name) == wanted }
     }
+
+    /** 적은 글자로 찾은 음식. 같은 것, 양만 다른 것, 이름에 그 말이 든 것 순서다 */
+    fun findFoods(items: List<PreviewFood>, typed: String): List<PreviewFood> =
+        find(items, typed, sameFood(items, typed), foodKey(typed), { it.name }) { foodKey(it.name) }
+
+    /** 적은 글자로 찾은 운동. "복싱"을 적으면 "킥복싱"도 나온다 */
+    fun findSports(items: List<NetPreview.Sport>, typed: String): List<NetPreview.Sport> =
+        find(items, typed, sameSport(items, typed), sportKey(typed), { it.name }) { sportKey(it.name) }
+
+    private fun <T> find(
+        items: List<T>, typed: String, same: T?, wanted: String, nameOf: (T) -> String, keyOf: (T) -> String
+    ): List<T> {
+        val written = key(typed)
+        if (written.isEmpty()) return emptyList()
+        val byKey = if (wanted.isEmpty()) emptyList() else items.filter { wanted in keyOf(it) }
+        return (listOfNotNull(same) + byKey.sortedByDescending { keyOf(it) == wanted } +
+            items.filter { written in key(nameOf(it)) }).distinct().take(MAX_FOUND)
+    }
+
+    private const val MAX_FOUND = 5
 
     private const val ONE = "1"
 
@@ -117,16 +122,6 @@ object PreviewLookup {
         val whole = key(NetPreview.sportName(name))
         val short = whole.replace(SPORT_TAIL, "").ifEmpty { whole }
         return SPORT_ALIASES[short] ?: short
-    }
-
-    /**
-     * 적는 중인 글자가 든 것만 남긴다. 목록에 있는 것을 다시 AI에 묻지 않게 먼저 보여주려는 것이다.
-     * 적은 게 없거나 맞는 게 없으면 null
-     */
-    fun <T> matching(items: List<T>, typed: String, name: (T) -> String): List<T>? {
-        val wanted = key(typed)
-        if (wanted.isEmpty()) return null
-        return items.filter { wanted in key(name(it)) }.ifEmpty { null }
     }
 
     private fun key(name: String) = name.filterNot { it.isWhitespace() }.lowercase()

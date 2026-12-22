@@ -88,17 +88,6 @@ class NetScaleTest {
     }
 
     @Test
-    fun `적는 글자가 든 항목만 남기고 없으면 null`() {
-        val menu = listOf("치킨 반 마리", "닭가슴살", "Chicken salad")
-        fun find(typed: String) = PreviewLookup.matching(menu, typed) { it }
-        assertEquals(listOf("치킨 반 마리"), find("치킨"))
-        assertEquals(listOf("치킨 반 마리"), find("치킨반"))
-        assertEquals(listOf("Chicken salad"), find("chicken"))
-        assertNull(find(" "))
-        assertNull(find("마라탕"))
-    }
-
-    @Test
     fun `더한 만큼만 순칼로리가 바뀐다`() {
         val same = NetPreview.apply(detail, 70f, NetPreview.Extra(mets = 4.3))
         assertEquals(detail.totals.net, same.net)

@@ -3,11 +3,12 @@ package com.youngs.dailynet.ui.view
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,12 +16,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +41,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.youngs.dailynet.R
 import com.youngs.dailynet.data.local.entity.FavoriteItemEntity
@@ -43,6 +49,7 @@ import com.youngs.dailynet.data.model.AnalysisDetail
 import com.youngs.dailynet.ui.theme.DnDimens
 import com.youngs.dailynet.ui.theme.tabular
 import com.youngs.dailynet.ui.viewmodel.MainViewModel
+import com.youngs.dailynet.util.FavoriteRank
 import com.youngs.dailynet.util.NetPreview
 import com.youngs.dailynet.util.PreviewFood
 import com.youngs.dailynet.util.PreviewLookup
@@ -96,15 +103,14 @@ fun NetPreviewSheet(
 
     var sportText by rememberSaveable { mutableStateOf("") }
     var foodText by rememberSaveable { mutableStateOf("") }
-    // 비슷한 것이 있어 고르는 창을 띄운 칸
-    var choosing by remember { mutableStateOf<Choosing?>(null) }
     // 적어서 넣은 항목. 줄을 그 자리로 밀어 보여준다
     var addedSport by remember { mutableStateOf<String?>(null) }
     var addedFood by remember { mutableStateOf<String?>(null) }
 
     // 자주 먹는 것 전부에서 이름을 찾되, 단추로는 앞의 몇 개와 직접 고른 것만 보인다
     val known = remember(foods, lookup.foods) {
-        (lookup.foods + foods.mapNotNull { item ->
+        // 저장소는 순서 없이, 숨긴 것까지 준다. 많이 먹은 순으로 세우고 숨긴 것은 뺀다
+        (lookup.foods + FavoriteRank.rankOverall(foods, "").mapNotNull { item ->
             item.averageKcal?.takeIf { it > 0 }?.let { PreviewFood(item.text, it) }
         }).distinctBy { it.name }
     }
@@ -148,30 +154,11 @@ fun NetPreviewSheet(
         foodText = ""
     }
 
-    // 적은 이름이 이미 아는 것이면 AI를 부르지 않는다
     val typedSport = NetPreview.sportName(sportText)
-    val knownSport = PreviewLookup.sameSport(sports, typedSport)
-    val knownFood = PreviewLookup.sameFood(known, foodText)
-
-    when (choosing) {
-        Choosing.FOOD -> SimilarSheet(
-            typed = foodText.trim(),
-            choices = PreviewLookup.similarFoods(known, foodText).map { item ->
-                SimilarChoice(item.name, "${formatKcal(item.kcal)} kcal", ScaleEmoji.food(item.name) ?: "🍽️") { useFood(item) }
-            },
-            onAsk = { onLookupFood(foodText.trim(), ::useFood) },
-            onDismiss = { choosing = null }
-        )
-        Choosing.SPORT -> SimilarSheet(
-            typed = typedSport,
-            choices = PreviewLookup.similarSports(sports, typedSport).map { item ->
-                SimilarChoice(item.name, "${item.mets} METs", ScaleEmoji.sport(item.name) ?: "💪") { useSport(item) }
-            },
-            onAsk = { onLookupSport(typedSport, ::useSport) },
-            onDismiss = { choosing = null }
-        )
-        null -> Unit
-    }
+    // 적는 동안은 찾은 것만 보여준다. 키보드 위 좁은 자리에 저울과 다른 칸까지 있으면 찾은 것이 가려진다
+    val searchingFood = foodText.isNotBlank()
+    val searchingSport = !searchingFood && sportText.isNotBlank()
+    val searching = searchingFood || searchingSport
 
     DnFormSheet(
         title = stringResource(R.string.preview_title),
@@ -188,7 +175,7 @@ fun NetPreviewSheet(
             pickedFoods = emptyList()
         },
         // 아래쪽 칸을 밀 때도 저울이 어떻게 바뀌는지 보여야 한다
-        pinned = {
+        pinned = if (searching) null else ({
             NetScale(
                 frame = { ScaleFrame(items, items.map { 1f }, angle, result.intake, result.burned) },
                 modifier = Modifier.fillMaxWidth(0.68f).align(Alignment.CenterHorizontally)
@@ -206,96 +193,104 @@ fun NetPreviewSheet(
                     )
                 }
             }
-        }
+        })
     ) {
-        Text(
-            stringResource(R.string.preview_week, weekKgText(result.net)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        PreviewSlider(
-            label = stringResource(R.string.preview_food),
-            value = if (extra.foodKcal == 0) "0 kcal" else stringResource(R.string.preview_food_value, extra.foodKcal),
-            position = food, max = 1500, unit = FOOD_UNIT, onChange = { food = it }
-        )
-        if (menu.isNotEmpty()) {
-            ChipRow(
-                names = (PreviewLookup.matching(known, foodText) { it.name } ?: menu).map { it.name },
-                focus = addedFood,
-                selected = { it in pickedFoods },
-                onClick = { name ->
-                    if (foodText.isNotBlank()) known.firstOrNull { it.name == name }?.let(::useFood)
-                    else pickedFoods = if (name in pickedFoods) pickedFoods - name else pickedFoods + name
-                }
-            )
-        }
-        LookupField(
-            value = foodText,
-            label = stringResource(R.string.preview_food_input),
-            known = knownFood != null,
-            loading = lookup.loadingFood,
-            enabled = foodText.isNotBlank() && !lookup.loading,
-            error = lookup.foodError,
-            onChange = { foodText = it.take(PreviewLookup.MAX_NAME) },
-            onSubmit = {
-                when {
-                    knownFood != null -> useFood(knownFood)
-                    PreviewLookup.similarFoods(known, foodText).isNotEmpty() -> choosing = Choosing.FOOD
-                    else -> onLookupFood(foodText.trim(), ::useFood)
-                }
-            }
-        )
-
-        if (weight > 0f) {
-            PreviewSlider(
-                label = stringResource(R.string.preview_steps),
-                value = if (steps == 0) "0 kcal" else stringResource(R.string.preview_steps_value, steps, result.stepKcal),
-                position = steps, max = 15000, unit = STEP_UNIT, onChange = { steps = it }
-            )
-            PreviewSlider(
-                label = stringResource(R.string.preview_minutes),
-                value = if (minutes == 0) "0 kcal" else stringResource(R.string.preview_minutes_value, minutes, result.workoutKcal),
-                position = minutes, max = MAX_MINUTES, unit = MINUTE_UNIT, onChange = { minutes = it }
-            )
-            ChipRow(
-                names = (PreviewLookup.matching(sports, typedSport) { it.name } ?: sports).map { it.name },
-                focus = addedSport,
-                selected = { it == sport.name },
-                onClick = { name ->
-                    if (sportText.isNotBlank()) sports.firstOrNull { it.name == name }?.let(::useSport)
-                    else sportName = name
-                }
-            )
+        if (!searching) {
             Text(
-                stringResource(
-                    when (sport) {
-                        in lookup.sports -> R.string.preview_mets_ai
-                        in pastSports -> R.string.preview_mets_past
-                        else -> R.string.preview_mets_basic
-                    },
-                    sport.mets.toString()
-                ),
+                stringResource(R.string.preview_week, weekKgText(result.net)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            LookupField(
-                value = sportText,
-                label = stringResource(R.string.preview_sport_input),
-                known = knownSport != null,
-                loading = lookup.loadingSport,
-                enabled = typedSport.isNotEmpty() && !lookup.loading,
-                error = lookup.sportError,
-                onChange = { sportText = it.take(PreviewLookup.MAX_NAME) },
-                onSubmit = {
-                    when {
-                        knownSport != null -> useSport(knownSport)
-                        PreviewLookup.similarSports(sports, typedSport).isNotEmpty() -> choosing = Choosing.SPORT
-                        else -> onLookupSport(typedSport, ::useSport)
-                    }
-                }
+
+            PreviewSlider(
+                label = stringResource(R.string.preview_food),
+                value = if (extra.foodKcal == 0) "0 kcal" else stringResource(R.string.preview_food_value, extra.foodKcal),
+                position = food, max = 1500, unit = FOOD_UNIT, onChange = { food = it }
             )
-        } else {
+            if (menu.isNotEmpty()) {
+                Text(stringResource(R.string.preview_often), style = MaterialTheme.typography.titleSmall)
+                ChipRow(
+                    names = menu.map { it.name },
+                    focus = addedFood,
+                    selected = { it in pickedFoods },
+                    onClick = { name ->
+                        pickedFoods = if (name in pickedFoods) pickedFoods - name else pickedFoods + name
+                    }
+                )
+            }
+        }
+        if (!searchingSport) {
+            SearchField(
+                value = foodText,
+                label = stringResource(R.string.preview_food_input),
+                error = lookup.foodError,
+                onChange = { foodText = it.take(PreviewLookup.MAX_NAME) }
+            )
+        }
+        if (searchingFood) {
+            SearchResults(
+                title = stringResource(R.string.preview_found_food),
+                found = PreviewLookup.findFoods(known, foodText).map { item ->
+                    FoundItem(item.name, "${formatKcal(item.kcal)} kcal", ScaleEmoji.food(item.name) ?: "🍽️") { useFood(item) }
+                },
+                // 같은 것이 있으면 다시 물을 이유가 없다
+                ask = foodText.trim().takeIf { PreviewLookup.sameFood(known, foodText) == null },
+                loading = lookup.loading,
+                onAsk = { onLookupFood(foodText.trim(), ::useFood) }
+            )
+        }
+
+        if (weight > 0f) {
+            if (!searching) {
+                PreviewSlider(
+                    label = stringResource(R.string.preview_steps),
+                    value = if (steps == 0) "0 kcal" else stringResource(R.string.preview_steps_value, steps, result.stepKcal),
+                    position = steps, max = 15000, unit = STEP_UNIT, onChange = { steps = it }
+                )
+                PreviewSlider(
+                    label = stringResource(R.string.preview_minutes),
+                    value = if (minutes == 0) "0 kcal" else stringResource(R.string.preview_minutes_value, minutes, result.workoutKcal),
+                    position = minutes, max = MAX_MINUTES, unit = MINUTE_UNIT, onChange = { minutes = it }
+                )
+                ChipRow(
+                    names = sports.map { it.name },
+                    focus = addedSport,
+                    selected = { it == sport.name },
+                    onClick = { sportName = it }
+                )
+                Text(
+                    stringResource(
+                        when (sport) {
+                            in lookup.sports -> R.string.preview_mets_ai
+                            in pastSports -> R.string.preview_mets_past
+                            else -> R.string.preview_mets_basic
+                        },
+                        sport.mets.toString()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (!searchingFood) {
+                SearchField(
+                    value = sportText,
+                    label = stringResource(R.string.preview_sport_input),
+                    error = lookup.sportError,
+                    onChange = { sportText = it.take(PreviewLookup.MAX_NAME) }
+                )
+            }
+            if (searchingSport) {
+                SearchResults(
+                    title = stringResource(R.string.preview_found_sport),
+                    found = PreviewLookup.findSports(sports, typedSport).map { item ->
+                        FoundItem(item.name, "${item.mets} METs", ScaleEmoji.sport(item.name) ?: "💪") { useSport(item) }
+                    },
+                    ask = typedSport.takeIf { it.isNotEmpty() && PreviewLookup.sameSport(sports, it) == null },
+                    loading = lookup.loading,
+                    onAsk = { onLookupSport(typedSport, ::useSport) }
+                )
+            }
+        } else if (!searching) {
             Text(
                 stringResource(R.string.preview_need_weight),
                 style = MaterialTheme.typography.bodyMedium,
@@ -303,34 +298,6 @@ fun NetPreviewSheet(
             )
         }
     }
-}
-
-private enum class Choosing { FOOD, SPORT }
-
-private class SimilarChoice(val name: String, val detail: String, val emoji: String, val onPick: () -> Unit)
-
-/** 적은 것과 비슷한 이전 항목을 고르는 창. 맞는 게 없으면 적은 대로 AI에 묻는다 */
-@Composable
-private fun SimilarSheet(typed: String, choices: List<SimilarChoice>, onAsk: () -> Unit, onDismiss: () -> Unit) {
-    fun action(name: String, detail: String, emoji: String, onPick: () -> Unit) = DnSheetAction(
-        title = name,
-        subtitle = detail,
-        leading = { Text(emoji, style = MaterialTheme.typography.titleMedium) },
-        onClick = {
-            onDismiss()
-            onPick()
-        }
-    )
-    DnActionSheet(
-        title = stringResource(R.string.preview_similar_title),
-        subtitle = stringResource(R.string.preview_similar_note),
-        onDismiss = onDismiss,
-        actions = choices.map { action(it.name, it.detail, it.emoji, it.onPick) } +
-            action(
-                stringResource(R.string.preview_similar_ask, typed),
-                stringResource(R.string.preview_similar_ask_note), "✨", onAsk
-            )
-    )
 }
 
 /**
@@ -351,57 +318,109 @@ private fun ChipRow(names: List<String>, focus: String?, selected: (String) -> B
     }
 }
 
+/** 직접 적는 칸. 적기 시작하면 아래에 [SearchResults]가 뜬다. 여기서는 아무것도 묻거나 넣지 않는다 */
+@Composable
+private fun SearchField(value: String, label: String, error: String?, onChange: (String) -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            placeholder = { Text(label, style = MaterialTheme.typography.bodyMedium) },
+            singleLine = true,
+            shape = RoundedCornerShape(DnDimens.RadiusChip),
+            trailingIcon = if (value.isEmpty()) null else ({
+                IconButton(onClick = { onChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.preview_clear))
+                }
+            }),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (error != null || value.isEmpty()) {
+            Text(
+                text = error ?: stringResource(R.string.preview_ask_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private class FoundItem(val name: String, val detail: String, val emoji: String, val onPick: () -> Unit)
+
 /**
- * 직접 적는 칸. 이미 아는 이름이면 바로 넣고, 처음 보는 이름이면 AI에 묻는 단추가 된다.
- * 단추 글자를 갈라 두는 이유: AI 질문 횟수가 줄어드는 순간을 누르기 전에 알 수 있어야 한다.
+ * 적은 글자로 찾은 것. 전에 나온 것을 먼저 보이고 AI에 묻는 줄은 맨 끝에 둔다.
+ * AI 단추를 칸 옆에 두면 찾은 것을 보기 전에 그것부터 누르게 된다.
+ * @param ask AI에 물을 이름. null이면 묻는 줄을 두지 않는다
  */
 @Composable
-private fun LookupField(
-    value: String,
-    label: String,
-    known: Boolean,
-    loading: Boolean,
-    enabled: Boolean,
-    error: String?,
-    onChange: (String) -> Unit,
-    onSubmit: () -> Unit
-) {
+private fun SearchResults(title: String, found: List<FoundItem>, ask: String?, loading: Boolean, onAsk: () -> Unit) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    fun submit() {
-        if (!enabled) return
+    fun closing(action: () -> Unit): () -> Unit = {
         keyboard?.hide()
         focus.clearFocus()
-        onSubmit()
+        action()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = onChange,
-                placeholder = { Text(label, style = MaterialTheme.typography.bodyMedium) },
-                singleLine = true,
-                shape = RoundedCornerShape(DnDimens.RadiusChip),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                modifier = Modifier.weight(1f)
-            )
-            FilledTonalButton(onClick = { submit() }, enabled = enabled, modifier = Modifier.height(48.dp)) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(stringResource(if (known) R.string.preview_use else R.string.preview_ask))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (found.isNotEmpty()) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            found.forEach { item ->
+                ResultRow(item.emoji, item.name, item.detail, filled = true, enabled = !loading, onClick = closing(item.onPick)) {
+                    Text(
+                        stringResource(R.string.preview_use),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
-        Text(
-            text = error ?: stringResource(R.string.preview_ask_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (ask != null) {
+            ResultRow(
+                "✨", stringResource(R.string.preview_similar_ask, ask), stringResource(R.string.preview_similar_ask_note),
+                filled = false, enabled = !loading, onClick = closing(onAsk)
+            ) {
+                if (loading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultRow(
+    emoji: String,
+    name: String,
+    detail: String,
+    filled: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(DnDimens.RadiusTile),
+        color = if (filled) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+        border = if (filled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(emoji, style = MaterialTheme.typography.titleLarge)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            trailing()
+        }
     }
 }
 

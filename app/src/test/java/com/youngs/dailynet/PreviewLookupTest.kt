@@ -33,26 +33,19 @@ class PreviewLookupTest {
         assertEquals("달리기", find("러닝 30분"))
         assertEquals("근력운동", find("근력 운동"))
         listOf("복싱", "클라이밍", "").forEach { assertNull(it, find(it)) }
-        assertEquals(listOf("킥복싱"), PreviewLookup.similarSports(sports, "복싱 1시간").map { it.name })
+        assertEquals(listOf("킥복싱"), PreviewLookup.findSports(sports, "복싱").map { it.name })
     }
 
     @Test
-    fun `비슷한 것은 양만 다른 것부터 보여준다`() {
+    fun `찾은 것은 같은 것, 양만 다른 것, 그 말이 든 것 순서다`() {
         val foods = foods("양념치킨", "치킨 반 마리", "라면")
-        fun find(typed: String) = PreviewLookup.similarFoods(foods, typed).map { it.name }
+        fun find(typed: String) = PreviewLookup.findFoods(foods, typed).map { it.name }
         assertEquals(listOf("치킨 반 마리", "양념치킨"), find("치킨"))
         assertEquals(listOf("치킨 반 마리", "양념치킨"), find("치킨 한 마리"))
+        assertEquals(listOf("라면"), find("라면 한 그릇"))
+        assertEquals(listOf("치킨 반 마리"), find("치킨 반"))
         assertEquals(emptyList<String>(), find("마라탕"))
+        assertEquals(emptyList<String>(), find(" "))
         assertEquals(emptyList<String>(), find("한 그릇"))
-    }
-
-    @Test
-    fun `적는 글자가 든 항목만 남기고 없으면 null`() {
-        val menu = listOf("치킨 반 마리", "닭가슴살", "Chicken salad")
-        fun find(typed: String) = PreviewLookup.matching(menu, typed) { it }
-        assertEquals(listOf("치킨 반 마리"), find("치킨반"))
-        assertEquals(listOf("Chicken salad"), find("chicken"))
-        assertNull(find(" "))
-        assertNull(find("마라탕"))
     }
 }
