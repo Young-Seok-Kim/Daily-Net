@@ -107,7 +107,7 @@ class NetScaleTest {
             listOf(
                 day("2026-12-01", AnalysisItem("킥복싱 1시간", 700, mets = 7.5f)),
                 day("2026-12-03", AnalysisItem("헬스 40분", 200, mets = 5f), AnalysisItem("걸음 6,199보", 222)),
-                day("2026-12-05", AnalysisItem("킥복싱 50분", 680, mets = 10.3f)),
+                day("2026-12-05", AnalysisItem("킥복싱 50분", 680, mets = 10.3f), AnalysisItem("걷기 1시간", 300, mets = 4.3f)),
                 DailyRecordModel(date = "2026-12-06")
             )
         )

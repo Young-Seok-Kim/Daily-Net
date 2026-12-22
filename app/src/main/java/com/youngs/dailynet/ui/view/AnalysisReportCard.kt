@@ -51,8 +51,8 @@ data class ReportEditTarget(
 /**
  * 분석 결과를 구조(AnalysisDetail)에서 카드로 그린 리포트.
  *
- * 순서: 요약 스트립(IN/OUT/NET + 권장 대비) → 저울 → 끼니 카드 4장 → 운동 카드 → 목표 가이드
- * → 일주일 예상 → 총평.
+ * 순서: 요약 스트립(IN/OUT/NET + 권장 대비) → 끼니 카드 4장 → 운동 카드 → 목표 가이드
+ * → 일주일 예상 → 총평 → 저울.
  * 예전에는 같은 구조를 "   • 항목명", "[탄 | 단 | 지]" 같은 문자열로 조판해 메모장처럼 보였다.
  *
  * 텍스트 대신 구조로 그리는 이유는 하나다 — 항목을 눌러 kcal을 고칠 수 있어야 하고,
@@ -96,7 +96,6 @@ fun AnalysisReport(
         }
 
         SummaryStrip(detail)
-        NetScaleCard(detail = detail, play = playScale, onPreview = onPreview)
 
         MealCard(
             title = stringResource(R.string.report_breakfast),
@@ -165,6 +164,8 @@ fun AnalysisReport(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp)
         )
+
+        NetScaleCard(detail = detail, play = playScale, onPreview = onPreview)
     }
 }
 

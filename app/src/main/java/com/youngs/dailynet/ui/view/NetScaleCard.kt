@@ -21,8 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +33,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +45,6 @@ import com.youngs.dailynet.ui.theme.DnTheme
 import com.youngs.dailynet.ui.theme.Ink
 import com.youngs.dailynet.ui.theme.tabular
 import com.youngs.dailynet.util.NetPreview
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -74,7 +78,7 @@ fun NetScale(frame: () -> ScaleFrame, modifier: Modifier = Modifier) {
 }
 
 /**
- * 리포트의 저울 카드. 분석이 막 끝났으면([play]) 끼니와 소모를 하나씩 올려 보여준다.
+ * 리포트의 저울 카드. 분석이 막 끝났으면([play]) 카드가 화면에 들어올 때 끼니와 소모를 하나씩 올려 보여준다.
  * 연출 중에 누르면 건너뛰고, 멈춘 뒤 누르면 다시 본다.
  */
 @Composable
@@ -89,15 +93,19 @@ fun NetScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Unit)?
         progress.animateTo(1f, tween((story.duration * 1000).toInt(), easing = LinearEasing))
     }
 
+    // 카드가 리포트 맨 아래라 분석이 끝난 순간에는 화면 밖이다. 빈 저울로 기다렸다가 보일 때 시작한다
+    var waiting by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
     LaunchedEffect(play) {
         if (play) {
             progress.snapTo(0f)
-            // 화면이 결과 카드로 내려오는 동안(600ms + 스크롤)은 기다린다
-            delay(1000)
-            // 기다리는 사이 눌러서 건너뛰었으면 다시 시작하지 않는다
-            if (progress.value == 0f) run()
-        } else {
-            progress.snapTo(1f)
+            waiting = true
+        }
+    }
+    LaunchedEffect(waiting, visible) {
+        if (waiting && visible) {
+            waiting = false
+            scope.launch { run() }
         }
     }
 
@@ -108,6 +116,7 @@ fun NetScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Unit)?
             frame = { if (progress.value >= 1f) story.end() else story.frame(progress.value * story.duration) },
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { visible = it.boundsInWindow().height > it.size.height * 0.6f }
                 .semantics { contentDescription = label }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                     scope.launch { if (progress.value < 1f) progress.snapTo(1f) else run() }

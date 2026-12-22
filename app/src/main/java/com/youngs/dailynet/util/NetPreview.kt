@@ -55,12 +55,17 @@ object NetPreview {
             .flatMap { it.analysisDetail?.exercises.orEmpty() }
             .filter { it.mets > 0f }
             .map { Sport(sportName(it.name), it.mets.toString().toDouble()) }
-            .filter { it.name.isNotEmpty() }
+            .filter { it.name.isNotEmpty() && !isWalking(it.name) }
             .groupBy { it.name }
             .values
             .sortedByDescending { it.size }
             .take(limit)
             .map { it.first() }
+
+    /** 걷기는 걸음 수로 따로 더한다. 운동 목록에도 두면 같은 걸 두 군데서 고르게 된다 */
+    private val WALKING = Regex("""걷기|산책|도보|워킹|\bwalk""", RegexOption.IGNORE_CASE)
+
+    fun isWalking(name: String): Boolean = WALKING.containsMatchIn(name)
 
     /** 운동 이름에서 시간·횟수를 뗀다 */
     fun sportName(raw: String): String =

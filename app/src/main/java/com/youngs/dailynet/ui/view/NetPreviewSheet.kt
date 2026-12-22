@@ -52,11 +52,10 @@ private const val FOOD_UNIT = 50
 private const val MAX_MINUTES = 180
 
 /**
- * 기록에 없어도 고를 수 있는 기본 종목과 표준 강도(METs).
+ * 기록에 없어도 고를 수 있는 기본 종목과 표준 강도(METs). 걷기는 걸음 수 칸이 맡으므로 넣지 않는다.
  * 값은 서버가 상식 범위로 보는 구간(functions/exerciseCheck.js BANDS) 안에 있어야 한다.
  */
 private val BASIC_SPORTS = listOf(
-    R.string.preview_walk to 4.3,
     R.string.preview_run to 9.8,
     R.string.preview_strength to 3.5,
     R.string.preview_bike to 6.8,

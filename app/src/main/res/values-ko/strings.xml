@@ -726,7 +726,6 @@
     <string name="preview_food_value">+%1$,d kcal</string>
     <string name="preview_menu">%1$s %2$,d</string>
     <string name="preview_need_weight">체중을 적으면 걸음과 운동도 미리 볼 수 있어요.</string>
-    <string name="preview_walk">걷기</string>
     <string name="preview_run">달리기</string>
     <string name="preview_strength">근력운동</string>
     <string name="preview_bike">자전거</string>
