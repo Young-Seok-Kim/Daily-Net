@@ -19,9 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -158,6 +158,7 @@ fun SummaryScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Un
                 modifier = Modifier.widthIn(min = 68.dp)
             )
         }
+        Spacer(modifier = Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             KcalValue(
                 value = sums.first - sums.second,
@@ -166,13 +167,17 @@ fun SummaryScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Un
                 modifier = Modifier.weight(1f)
             )
             if (onPreview != null) {
-                TextButton(onClick = onPreview, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Button(
+                    onClick = onPreview,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.height(40.dp)
+                ) {
                     Text(stringResource(R.string.preview_open), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
         if (rec > 0) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.report_intake_vs, rec),
