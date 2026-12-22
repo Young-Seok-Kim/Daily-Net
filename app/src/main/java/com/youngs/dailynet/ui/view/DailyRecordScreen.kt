@@ -74,7 +74,10 @@ import com.youngs.dailynet.util.FavoriteRank
 import com.youngs.dailynet.util.MealPhoto
 import com.youngs.dailynet.ui.viewmodel.MainViewModel
 import com.youngs.dailynet.util.HealthStepReader
+import com.youngs.dailynet.util.NetPreview
 import com.youngs.dailynet.util.ReceiptShare
+import com.youngs.dailynet.util.ScaleVideo
+import com.youngs.dailynet.util.ScaleVideoLabels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -465,6 +468,93 @@ fun DailyRecordScreen(
         }
     }
 
+    // ── 저울 영상 공유 · 미리보기 ──
+    // 항목별 결과(b33~)가 있어야 저울을 그릴 수 있다. 그 전 기록은 영수증만 공유한다
+    val scaleDetail = uiState.analysisDetail?.takeIf { it.isRenderable }
+    var showShareSheet by remember { mutableStateOf(false) }
+    var makingVideo by remember { mutableStateOf(false) }
+    var showNetPreview by rememberSaveable { mutableStateOf(false) }
+    val videoLabels = ScaleVideoLabels(
+        title = stringResource(R.string.scale_video_title),
+        date = DailyReceiptBuilder.receiptDateText(uiState.date, Locale.getDefault()),
+        intake = stringResource(R.string.scale_in),
+        burned = stringResource(R.string.scale_out),
+        deficit = stringResource(R.string.receipt_badge_deficit),
+        surplus = stringResource(R.string.receipt_badge_surplus),
+        footer = stringResource(R.string.receipt_footer)
+    )
+    val videoShareTitle = stringResource(R.string.share_video)
+    val videoFailedText = stringResource(R.string.share_video_failed)
+
+    fun shareVideo() {
+        val detail = scaleDetail ?: return
+        val date = uiState.date
+        val labels = videoLabels
+        if (makingVideo) return
+        makingVideo = true
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.Default) {
+                    ReceiptShare.videoFile(context, date).also {
+                        ScaleVideo.encode(it, NetScaleStory(scaleItemsOf(detail)), labels)
+                    }
+                }
+                val chooser = ReceiptShare.chooser(context, file, videoShareTitle, ReceiptShare.MIME_VIDEO)
+                if (activity == null) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                (activity ?: context).startActivity(chooser)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, videoFailedText, Toast.LENGTH_SHORT).show()
+            } finally {
+                makingVideo = false
+            }
+        }
+    }
+
+    if (showShareSheet) {
+        DnActionSheet(
+            title = stringResource(R.string.share_title),
+            onDismiss = { showShareSheet = false },
+            actions = listOf(
+                DnSheetAction(
+                    title = stringResource(R.string.receipt_share),
+                    subtitle = stringResource(R.string.share_receipt_desc),
+                    leading = { Text("🧾", style = MaterialTheme.typography.titleMedium) },
+                    onClick = {
+                        showShareSheet = false
+                        shareReceipt()
+                    }
+                ),
+                DnSheetAction(
+                    title = videoShareTitle,
+                    subtitle = stringResource(R.string.share_video_desc),
+                    leading = { Text("⚖️", style = MaterialTheme.typography.titleMedium) },
+                    onClick = {
+                        showShareSheet = false
+                        shareVideo()
+                    }
+                )
+            )
+        )
+    }
+
+    if (showNetPreview && scaleDetail != null) {
+        val allRecords by mainViewModel.allDailyRecord.collectAsState()
+        val lookup by mainViewModel.previewLookup.collectAsState()
+        NetPreviewSheet(
+            detail = scaleDetail,
+            // 체중을 안 잰 날은 분석이 쓴 것과 같은 이전 체중으로 센다
+            weight = if (uiState.weight > 0f) uiState.weight else weightHint,
+            pastSports = remember(allRecords) { NetPreview.pastSports(allRecords) },
+            foods = favoriteMeals,
+            lookup = lookup,
+            onLookupSport = mainViewModel::lookupPreviewSport,
+            onLookupFood = mainViewModel::lookupPreviewFood,
+            onDismiss = { showNetPreview = false }
+        )
+    }
+
     // 리포트에서 누른 항목. 있으면 kcal 수정 창이 뜬다
     var editTarget by remember { mutableStateOf<ReportEditTarget?>(null) }
 
@@ -635,8 +725,8 @@ fun DailyRecordScreen(
                         // 이 날짜의 결산을 영수증 이미지로 공유한다. 결과가 없으면 숨긴다
                         if (hasCalorieResult) {
                             IconButton(
-                                onClick = { shareReceipt() },
-                                enabled = !uiState.analyzing
+                                onClick = { if (scaleDetail != null) showShareSheet = true else shareReceipt() },
+                                enabled = !uiState.analyzing && !makingVideo
                             ) {
                                 Icon(
                                     Icons.Default.Share,
@@ -916,7 +1006,9 @@ fun DailyRecordScreen(
                                 detail = detail,
                                 edited = uiState.resultEdited,
                                 editable = !uiState.analyzing,
-                                onEditItem = { editTarget = it }
+                                onEditItem = { editTarget = it },
+                                playScale = justFinishedAnalysis,
+                                onPreview = { showNetPreview = true }
                             )
                         } else {
                             LegacyReport(text = uiState.analysisResult)
@@ -950,6 +1042,7 @@ fun DailyRecordScreen(
         if (uiState.analyzing) {
             AnalyzingOverlay()
         }
+        if (makingVideo) DnBlockingOverlay(stringResource(R.string.share_video_making))
     }
 }
 

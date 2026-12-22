@@ -390,6 +390,7 @@ fun DnDestructiveRow(label: String, onClick: () -> Unit, modifier: Modifier = Mo
  * @param swipeDismissible false면 아래로 쓸어 내리거나 스크림을 눌러도 닫히지 않는다. "닫기"·뒤로가기로만
  *   닫힌다 (적던 내용이 스와이프로 날아가지 않게). 뒤로가기는 키보드가 떠 있으면 키보드만 내린다
  * @param destructiveLabel 있으면 CTA 위, 구분선 아래에 빨간 글자 행
+ * @param pinned 있으면 제목 아래에 고정되어 본문을 내려도 계속 보인다 (미리보기의 저울)
  * @param secondaryLabel 있으면 CTA 아래에 테두리 없는 보조 버튼 한 줄 (가입 2단계의 "건너뛰기")
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -407,6 +408,7 @@ fun DnFormSheet(
     onDestructive: () -> Unit = {},
     secondaryLabel: String? = null,
     onSecondary: () -> Unit = {},
+    pinned: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     // 필수 단계와 스와이프로 닫지 않는 시트는 숨김으로 가는 전이를 거부한다. 스크림·스와이프 모두 막힌다
@@ -468,6 +470,10 @@ fun DnFormSheet(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+            if (pinned != null) {
+                pinned()
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             Column(
                 modifier = Modifier

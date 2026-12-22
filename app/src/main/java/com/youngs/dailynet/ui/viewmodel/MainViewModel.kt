@@ -66,6 +66,9 @@ import com.youngs.dailynet.data.local.entity.InbodyRecordEntity
 import com.youngs.dailynet.data.local.entity.FavoriteItemEntity
 import com.youngs.dailynet.util.FavoriteRank
 import com.youngs.dailynet.util.AnalysisEdit
+import com.youngs.dailynet.util.NetPreview
+import com.youngs.dailynet.util.PreviewFood
+import com.youngs.dailynet.util.PreviewLookup
 import com.youngs.dailynet.util.ReportSection
 import com.youngs.dailynet.util.CrashReporter
 import com.youngs.dailynet.util.DailyReminder
@@ -817,6 +820,75 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    // ── 미리보기에 직접 적은 운동·음식 ─────────────────────────────
+    // 한 번 물어본 값은 시트를 닫았다 열어도 남긴다. 같은 걸 또 물어 질문 횟수를 쓰지 않게 한다.
+    data class PreviewLookupState(
+        val sports: List<NetPreview.Sport> = emptyList(),
+        val foods: List<PreviewFood> = emptyList(),
+        val loadingSport: Boolean = false,
+        val loadingFood: Boolean = false,
+        val sportError: String? = null,
+        val foodError: String? = null
+    ) {
+        val loading: Boolean get() = loadingSport || loadingFood
+    }
+
+    private val _previewLookup = MutableStateFlow(PreviewLookupState())
+    val previewLookup = _previewLookup.asStateFlow()
+
+    /** 처음 보는 운동의 강도를 AI에 묻는다. AI 질문 1회를 쓰므로 단추를 눌렀을 때만 부른다 */
+    fun lookupPreviewSport(name: String, onDone: (NetPreview.Sport) -> Unit) {
+        if (_previewLookup.value.loading) return
+        _previewLookup.update { it.copy(loadingSport = true, sportError = null) }
+        viewModelScope.launch {
+            val (mets, error) = askPreview(PreviewLookup.sportQuestion(name), PreviewLookup::parseMets)
+            val sport = mets?.let { NetPreview.Sport(name, it) }
+            _previewLookup.update {
+                it.copy(loadingSport = false, sportError = error, sports = listOfNotNull(sport) + it.sports)
+            }
+            sport?.let(onDone)
+        }
+    }
+
+    /** 처음 보는 음식의 열량을 AI에 묻는다. AI 질문 1회를 쓴다 */
+    fun lookupPreviewFood(name: String, onDone: (PreviewFood) -> Unit) {
+        if (_previewLookup.value.loading) return
+        _previewLookup.update { it.copy(loadingFood = true, foodError = null) }
+        viewModelScope.launch {
+            val (kcal, error) = askPreview(PreviewLookup.foodQuestion(name), PreviewLookup::parseKcal)
+            val food = kcal?.let { PreviewFood(name, it) }
+            _previewLookup.update {
+                it.copy(loadingFood = false, foodError = error, foods = listOfNotNull(food) + it.foods)
+            }
+            food?.let(onDone)
+        }
+    }
+
+    /** 값 또는 사용자에게 보일 오류 문구. 답이 왔는데 못 읽은 것과 통신 실패는 안내가 다르다 */
+    private suspend fun <T : Any> askPreview(question: String, parse: (String) -> T?): Pair<T?, String?> = try {
+        val call = AiAskCall(
+            screenType = AiScreenTypes.DAILY_RECORD,
+            screenTitle = context.getString(R.string.preview_title),
+            contextData = "",
+            question = question.take(AiScreenTypes.MAX_QUESTION)
+        )
+        val reply = geminiManager.askAiCoach(buildAiAskRequest(call, emptyList()))
+        if (reply == null) {
+            null to context.getString(R.string.ai_ask_error)
+        } else {
+            _aiQuota.value = reply.remainingFreeCount?.let { AiAskQuota(remaining = it, limit = reply.limit ?: 0) }
+            val value = parse(reply.answer)
+            value to if (value == null) context.getString(R.string.preview_ask_unknown) else null
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: AiAskLimitException) {
+        null to context.getString(R.string.ai_ask_limit)
+    } catch (e: Exception) {
+        CrashReporter.report("previewLookup", e)
+        null to context.getString(R.string.ai_ask_error)
     }
 
     /** 고른 추천을 그 날짜의 운동 목표 하나로 저장한다 */

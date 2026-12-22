@@ -101,6 +101,9 @@ object DailyReceiptBuilder {
     /** 서버가 붙이는 걸음 항목 이름("걸음 9,420보" / "9,420 steps")을 알아보는 규칙 (functions/exerciseCheck.js와 같다) */
     private val STEPS = Regex("""(\d[\d,]*)\s*(?:보|steps?)""", RegexOption.IGNORE_CASE)
 
+    /** 서버가 붙인 걸음 항목인지. 저울(NetScaleStory)도 걸음과 운동을 이 규칙으로 가른다 */
+    fun isStepsItem(name: String): Boolean = STEPS.containsMatchIn(name)
+
     /**
      * 기록 한 건을 영수증 값으로 옮긴다.
      *

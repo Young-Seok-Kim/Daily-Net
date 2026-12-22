@@ -526,9 +526,6 @@
     <string name="macro_carb_full">Carbs</string>
     <string name="macro_protein_full">Protein</string>
     <string name="macro_fat_full">Fat</string>
-    <string name="report_summary_in">IN</string>
-    <string name="report_summary_out">OUT</string>
-    <string name="report_summary_net">NET</string>
     <string name="report_intake_vs">vs. recommended %1$d kcal</string>
     <string name="report_goal_guide">Target guide</string>
     <string name="report_vs_recommended">vs. recommended intake</string>
@@ -708,4 +705,50 @@
         <item>Running</item>
         <item>Home workout</item>
     </string-array>
+
+    <!-- 칼로리 저울 · 더 하면/더 먹으면 미리보기 · 저울 영상 공유 -->
+    <string name="scale_in">Eaten</string>
+    <string name="scale_out">Burned</string>
+    <string name="scale_desc">Eaten %1$d kcal, burned %2$d kcal, net %3$d kcal. Tap to replay.</string>
+    <string name="preview_open">What if I do or eat more?</string>
+    <string name="preview_title">What if?</string>
+    <string name="preview_subtitle">Just a preview. Your record does not change.</string>
+    <string name="preview_reset">Reset</string>
+    <string name="preview_delta">now %1$,d (%2$+,d)</string>
+    <string name="preview_week">7 days like this: about %1$s kg (estimate)</string>
+    <string name="preview_steps">Walk more</string>
+    <string name="preview_steps_value">%1$,d steps · -%2$,d kcal</string>
+    <string name="preview_minutes">Exercise more</string>
+    <string name="preview_minutes_value">%1$d min · -%2$,d kcal</string>
+    <string name="preview_food">Eat more</string>
+    <string name="preview_food_value">+%1$,d kcal</string>
+    <string name="preview_need_weight">Log your weight to preview steps and workouts too.</string>
+    <string name="preview_run">Running</string>
+    <string name="preview_strength">Strength</string>
+    <string name="preview_bike">Cycling</string>
+    <string name="week_projection_title">7 days like today</string>
+    <string name="week_projection_note">About %1$s kg of body weight. This is only an estimate and may differ from your actual change.</string>
+    <string name="share_title">Share this day</string>
+    <string name="share_receipt_desc">An image listing meals and exercise</string>
+    <string name="share_video">Share scale video</string>
+    <string name="share_video_desc">Shows only the scale and totals, no menu names</string>
+    <string name="share_video_making">Making the video</string>
+    <string name="share_video_failed">Couldn\'t create the video. Please try again in a moment.</string>
+    <string name="scale_video_title">Calories settled</string>
+    <string name="preview_boxing">Boxing</string>
+    <string name="preview_swim">Swimming</string>
+    <string name="preview_mets_past">Uses the intensity from your own records (%1$s METs)</string>
+    <string name="preview_mets_basic">Uses the standard intensity (%1$s METs)</string>
+    <string name="preview_sport_input">Other exercise, e.g. climbing 1 hour</string>
+    <string name="preview_food_input">Other food, e.g. a bowl of ramen</string>
+    <string name="preview_use">Add</string>
+    <string name="preview_often">Eaten often</string>
+    <string name="preview_found_food">Eaten before</string>
+    <string name="preview_found_sport">Sports in the list</string>
+    <string name="preview_clear">Clear</string>
+    <string name="preview_ask_note">Type a name to look through past items first. AI is asked only if you choose it.</string>
+    <string name="preview_similar_ask">Ask AI about \"%1$s\"</string>
+    <string name="preview_similar_ask_note">Uses 1 AI question</string>
+    <string name="preview_ask_unknown">Couldn\'t work that out. Try writing it another way.</string>
+    <string name="preview_mets_ai">Uses the intensity AI chose (%1$s METs)</string>
 </resources>
