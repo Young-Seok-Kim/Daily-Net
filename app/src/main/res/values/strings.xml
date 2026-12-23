@@ -706,7 +706,7 @@
         <item>Home workout</item>
     </string-array>
 
-    <!-- 칼로리 저울 · 더 하면/더 먹으면 미리보기 · 저울 영상 공유 -->
+    <!-- 칼로리 저울 · 더 하면/더 먹으면 미리보기 -->
     <string name="scale_in">Eaten</string>
     <string name="scale_out">Burned</string>
     <string name="scale_desc">Eaten %1$d kcal, burned %2$d kcal, net %3$d kcal. Tap to replay.</string>
@@ -728,13 +728,6 @@
     <string name="preview_bike">Cycling</string>
     <string name="week_projection_title">7 days like today</string>
     <string name="week_projection_note">About %1$s kg of body weight. This is only an estimate and may differ from your actual change.</string>
-    <string name="share_title">Share this day</string>
-    <string name="share_receipt_desc">An image listing meals and exercise</string>
-    <string name="share_video">Share scale video</string>
-    <string name="share_video_desc">Shows only the scale and totals, no menu names</string>
-    <string name="share_video_making">Making the video</string>
-    <string name="share_video_failed">Couldn\'t create the video. Please try again in a moment.</string>
-    <string name="scale_video_title">Calories settled</string>
     <string name="preview_boxing">Boxing</string>
     <string name="preview_swim">Swimming</string>
     <string name="preview_mets_past">Uses the intensity from your own records (%1$s METs)</string>

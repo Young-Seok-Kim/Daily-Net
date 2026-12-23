@@ -12,14 +12,17 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.compose.ui.graphics.toArgb
+import com.youngs.dailynet.ui.theme.Coral
 import com.youngs.dailynet.ui.theme.CoralContainerLight
 import com.youngs.dailynet.ui.theme.DeficitLight
 import com.youngs.dailynet.ui.theme.Ink
 import com.youngs.dailynet.ui.theme.MacroCarb
 import com.youngs.dailynet.ui.theme.MacroFat
 import com.youngs.dailynet.ui.theme.MacroProtein
+import com.youngs.dailynet.ui.theme.Mint
 import com.youngs.dailynet.ui.theme.MintContainerLight
 import com.youngs.dailynet.ui.theme.OnCoralContainerLight
+import com.youngs.dailynet.ui.theme.OutlineLight
 import com.youngs.dailynet.ui.theme.OutlineVariantLight
 import com.youngs.dailynet.ui.theme.SubInk
 import com.youngs.dailynet.ui.theme.SurfaceLight
@@ -50,6 +53,7 @@ private const val TOP_BOTTOM_MARGIN = 72f
 private const val PAPER_PADDING = 56f
 private const val ZIGZAG = 26f
 private const val TOOTH = 36f
+private const val SCALE_WIDTH = 720f
 
 object DailyReceiptImage {
 
@@ -174,6 +178,11 @@ private class ReceiptPainter(
         dashed()
         y += 28f
 
+        receipt.scale?.let {
+            scaleArt(it)
+            y += 24f
+        }
+
         netCard()
         y += 34f
 
@@ -233,6 +242,29 @@ private class ReceiptPainter(
         drawText(unitText, unitPaint, right - unitWidth, baseline)
 
         y += max(nameLayout.height.toFloat(), lineHeight(kcalPaint)) + 2f
+    }
+
+    /** 먹은 것과 쓴 것을 다 올린 저울. 가운데에 둔다 */
+    private fun scaleArt(frame: ScaleFrame) {
+        canvas?.let {
+            it.save()
+            it.translate((RECEIPT_WIDTH - SCALE_WIDTH) / 2f, y)
+            NetScaleArt(
+                ScalePalette(
+                    metal = OutlineLight.toArgb(),
+                    pan = outlineVariant,
+                    line = OutlineLight.toArgb(),
+                    text = ink,
+                    subText = subInk,
+                    mint = Mint.toArgb(),
+                    coral = Coral.toArgb(),
+                    dark = ink
+                ),
+                labels.scaleIn, labels.scaleOut
+            ).draw(it, SCALE_WIDTH, frame)
+            it.restore()
+        }
+        y += SCALE_WIDTH * NetScaleArt.HEIGHT / NetScaleArt.WIDTH
     }
 
     private fun netCard() {

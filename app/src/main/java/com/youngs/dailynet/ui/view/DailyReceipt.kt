@@ -31,6 +31,9 @@ data class ReceiptLabels(
     val snack: String,
     val exercise: String,
     val bmr: String,
+    /** 저울 접시 아래 글자 */
+    val scaleIn: String,
+    val scaleOut: String,
     val netLabel: String,
     val badgeDeficit: String,
     val badgeSurplus: String,
@@ -73,7 +76,9 @@ data class DailyReceipt(
     val proteinGram: Float,
     val fatGram: Float,
     /** AI 총평. 비어 있으면 영수증에서 상자를 통째로 뺀다 */
-    val aiNote: String
+    val aiNote: String,
+    /** 다 올린 저울. 항목별 결과가 없는 예전 기록이면 null이고 저울을 뺀다 */
+    val scale: ScaleFrame? = null
 ) {
     /** 순칼로리 0은 적자 쪽으로 친다 (앱 전체 규칙, NetColors.of 참고) */
     val isDeficit: Boolean get() = netKcal <= 0
@@ -187,6 +192,15 @@ object DailyReceiptBuilder {
         val intake = lines.filterNot { it.isBurn }.sumOf { it.kcal }
         val net = if (record.netCalories != 0) record.netCalories else detail?.totals?.net ?: 0
 
+        // 접시 아래 합계와 기울기는 이 영수증에 찍힌 숫자를 따른다
+        val scale = detail?.let(::scaleItemsOf)?.takeIf { it.isNotEmpty() }?.let {
+            NetScaleStory(it).end().copy(
+                angle = NetScaleStory.angleFor(net),
+                intake = intake,
+                burned = lines.filter { line -> line.isBurn }.sumOf { line -> line.kcal }
+            )
+        }
+
         return DailyReceipt(
             dateText = receiptDateText(record.date, locale),
             serial = receiptSerial(record.date),
@@ -198,7 +212,8 @@ object DailyReceiptBuilder {
             carbGram = if (record.hasNutritionData) record.carbGram else detail?.macros?.carb ?: 0f,
             proteinGram = if (record.hasNutritionData) record.proteinGram else detail?.macros?.protein ?: 0f,
             fatGram = if (record.hasNutritionData) record.fatGram else detail?.macros?.fat ?: 0f,
-            aiNote = detail?.evaluation?.trim().orEmpty()
+            aiNote = detail?.evaluation?.trim().orEmpty(),
+            scale = scale
         )
     }
 

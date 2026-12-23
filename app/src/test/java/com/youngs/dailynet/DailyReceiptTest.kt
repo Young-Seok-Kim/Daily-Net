@@ -45,6 +45,8 @@ class DailyReceiptTest {
         snack = "간식",
         exercise = "운동",
         bmr = "기초대사",
+        scaleIn = "먹은 것",
+        scaleOut = "쓴 것",
         netLabel = "최종 순칼로리 (NET)",
         badgeDeficit = "감량 적자 달성",
         badgeSurplus = "섭취 초과",
@@ -143,6 +145,24 @@ class DailyReceiptTest {
         assertEquals(-690, receipt.netKcal)
         assertEquals("-690", receipt.netText)
         assertTrue(receipt.isDeficit)
+    }
+
+    @Test
+    fun scaleMatchesTheReceiptRows() {
+        val receipt = DailyReceiptBuilder.build(analyzedRecord(), labels, Locale.KOREAN)
+        val scale = receipt.scale!!
+
+        assertEquals(receipt.intakeKcal, scale.intake)
+        assertEquals(receipt.lines.filter { it.isBurn }.sumOf { it.kcal }, scale.burned)
+        assertTrue(scale.drops.all { it == 1f })
+        // 적자면 쓴 쪽(오른쪽)이 내려간다
+        assertTrue(scale.angle > 0f)
+    }
+
+    @Test
+    fun recordWithoutItemsHasNoScale() {
+        val record = analyzedRecord().copy(analysisDetail = null)
+        assertEquals(null, DailyReceiptBuilder.build(record, labels, Locale.KOREAN).scale)
     }
 
     @Test
