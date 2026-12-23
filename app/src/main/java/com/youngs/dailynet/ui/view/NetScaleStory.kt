@@ -11,8 +11,8 @@ import kotlin.math.tanh
 /*
  * 칼로리 저울의 움직임. 어느 시각에 무엇이 떨어져 있고 저울이 몇 도 기울었는지를 센다.
  *
- * 시각만 주면 답이 정해지는 순수 함수로 둔다. 그래서 앱 화면과 공유 영상(ScaleVideo)이
- * 같은 장면을 그리고, 숫자가 맞는지 JVM 테스트로 확인할 수 있다.
+ * 시각만 주면 답이 정해지는 순수 함수로 둔다. 그래서 앱 화면과 영수증(DailyReceiptImage)이
+ * 같은 저울을 그리고, 숫자가 맞는지 JVM 테스트로 확인할 수 있다.
  */
 
 enum class ScaleKind(val isBurn: Boolean) {

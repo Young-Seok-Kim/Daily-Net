@@ -11,7 +11,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** 저울에 쓰는 색(ARGB). 화면은 테마에서, 영상은 짙은 바탕용으로 채운다 */
+/** 저울에 쓰는 색(ARGB). 화면은 테마에서, 영수증은 라이트 팔레트로 채운다 */
 data class ScalePalette(
     val metal: Int,
     val pan: Int,
@@ -26,8 +26,8 @@ data class ScalePalette(
 /**
  * 저울 그림. [WIDTH]×[HEIGHT] 도면 좌표로 그리고 캔버스 폭에 맞춰 늘린다.
  *
- * Compose가 아니라 android.graphics.Canvas로 그린다. 공유 영상은 화면 밖에서 그려야 해서
- * 화면과 영상이 그림 하나를 같이 쓰려면 이쪽이어야 한다 (DailyReceiptImage와 같은 이유).
+ * Compose가 아니라 android.graphics.Canvas로 그린다. 공유 영수증은 화면 밖에서 그려야 해서
+ * 화면과 영수증이 그림 하나를 같이 쓰려면 이쪽이어야 한다 (DailyReceiptImage와 같은 이유).
  */
 class NetScaleArt(
     private val palette: ScalePalette,

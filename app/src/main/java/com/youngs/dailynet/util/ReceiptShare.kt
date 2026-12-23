@@ -20,33 +20,20 @@ object ReceiptShare {
 
     private const val DIR = "receipts"
     private const val MIME = "image/png"
-    const val MIME_VIDEO = "video/mp4"
 
     /**
      * PNG로 저장하고 그 파일을 돌려준다.
      * 이전에 공유한 영수증은 지운다 — 캐시니까 남길 이유가 없고, 계속 쌓이면 앱 용량만 늘어난다.
      */
     fun save(context: Context, bitmap: Bitmap, date: String): File {
-        val file = target(context, "receipt", date, "png")
+        val dir = File(context.cacheDir, DIR).apply { mkdirs() }
+        val safeDate = date.replace(Regex("[^0-9A-Za-z-]"), "-").ifEmpty { "today" }
+        val file = File(dir, "dailynet_receipt_$safeDate.png")
         file.outputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
-        clearOthers(file)
+        dir.listFiles()?.forEach { if (it.name != file.name) it.delete() }
         return file
-    }
-
-    /** 저울 영상을 쓸 자리. 이전에 공유한 파일은 여기서도 지운다 */
-    fun videoFile(context: Context, date: String): File =
-        target(context, "scale", date, "mp4").also { clearOthers(it) }
-
-    private fun target(context: Context, kind: String, date: String, extension: String): File {
-        val dir = File(context.cacheDir, DIR).apply { mkdirs() }
-        val safeDate = date.replace(Regex("[^0-9A-Za-z-]"), "-").ifEmpty { "today" }
-        return File(dir, "dailynet_${kind}_$safeDate.$extension")
-    }
-
-    private fun clearOthers(keep: File) {
-        keep.parentFile?.listFiles()?.forEach { if (it.name != keep.name) it.delete() }
     }
 
     /**
@@ -55,10 +42,10 @@ object ReceiptShare {
      * ClipData를 함께 넣는 이유: EXTRA_STREAM만으로는 일부 앱(구형 카카오톡 포함)이
      * URI 읽기 권한을 못 받아 빈 이미지가 간다.
      */
-    fun chooser(context: Context, file: File, title: String, mime: String = MIME): Intent {
+    fun chooser(context: Context, file: File, title: String): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = mime
+            type = MIME
             putExtra(Intent.EXTRA_STREAM, uri)
             clipData = ClipData.newRawUri(null, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
