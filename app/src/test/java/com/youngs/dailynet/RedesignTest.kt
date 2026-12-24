@@ -1,5 +1,7 @@
 package com.youngs.dailynet
 
+import com.youngs.dailynet.ui.view.ThousandsTransformation
+import androidx.compose.ui.text.AnnotatedString
 import com.youngs.dailynet.data.model.DailyRecordModel
 import com.youngs.dailynet.ui.view.NetScaleStory
 import com.youngs.dailynet.ui.view.ScaleKind
@@ -57,5 +59,22 @@ class RedesignTest {
         assertEquals(-333, NetScaleStory(items).end().net)
         // b24 이전 기록은 집계값도 없다
         assertTrue(scaleItemsOf(DailyRecordModel(netCalories = -333)).isEmpty())
+    }
+
+    /** 커서 자리가 글자 밖으로 나가면 입력하는 순간 앱이 죽는다 */
+    @Test
+    fun `걸음 수에 쉼표를 찍어도 커서 자리가 맞는다`() {
+        for (digits in listOf("", "7", "841", "8412", "18412", "1234567")) {
+            val shown = ThousandsTransformation.filter(AnnotatedString(digits))
+            assertEquals(if (digits.isEmpty()) "" else "%,d".format(digits.toInt()), shown.text.text)
+            var last = 0
+            for (i in 0..digits.length) {
+                val at = shown.offsetMapping.originalToTransformed(i)
+                assertTrue(at in last..shown.text.length)
+                assertEquals(i, shown.offsetMapping.transformedToOriginal(at))
+                last = at
+            }
+            assertEquals(shown.text.length, shown.offsetMapping.originalToTransformed(digits.length))
+        }
     }
 }

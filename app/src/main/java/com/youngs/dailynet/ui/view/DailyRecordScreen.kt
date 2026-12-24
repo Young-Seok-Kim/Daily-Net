@@ -1,13 +1,9 @@
 package com.youngs.dailynet.ui.view
 
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,11 +23,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -52,8 +46,8 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.sp
@@ -109,7 +103,7 @@ private val MEAL_PHOTO_FIELDS = setOf("breakfast", "lunch", "dinner", "snack")
  */
 private const val MAX_GALLERY_PHOTOS = 5
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DailyRecordScreen(
     mainViewModel: MainViewModel,
@@ -375,10 +369,6 @@ fun DailyRecordScreen(
 
     var weightInput by remember { mutableStateOf("") }
     val weightHint by mainViewModel.weightHint.collectAsState()
-    val weightHintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-    val weightHintTransformation = remember(weightHint, weightHintColor) {
-        EmptyHintTransformation(if (weightHint > 0f) formatWeight(weightHint) else "", weightHintColor)
-    }
 
     // 걸음수 입력창 표시값 (0이면 빈칸)
     val stepsText = if (uiState.steps > 0) uiState.steps.toString() else ""
@@ -577,6 +567,15 @@ fun DailyRecordScreen(
         }
     }
 
+    // 적는 칸이 키보드에 가리지 않게 이 화면에서만 키보드 높이만큼 본문을 줄인다.
+    // 다른 화면은 시스템이 화면을 밀어 올리는 기본 방식을 그대로 쓴다
+    DisposableEffect(activity) {
+        val window = activity?.window
+        val before = window?.attributes?.softInputMode
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { before?.let { window?.setSoftInputMode(it) } }
+    }
+
     // ViewModel 토스트는 MainActivity가 한 곳에서 받는다 (화면마다 받으면 안 받는 화면에서 묵힌다).
     // 분석이 끝나도 자동으로 뒤로가지 않는다. 기록은 이미 저장됐고, 결과를 읽은 뒤 직접 뒤로간다.
     Box(modifier = Modifier.fillMaxSize()) {
@@ -587,28 +586,72 @@ fun DailyRecordScreen(
             // 이 날 정산에 대해 바로 묻는 AI 버튼.
             // 글을 고치고 아직 분석/저장을 안 했으면 새 글과 예전 칼로리·리포트가 어긋난 채 넘어가므로
             // 시트를 열지 않고 "먼저 분석/저장" 스낵바를 띄운다. 분석이 끝나면 다시 열린다.
-            floatingActionButton = {
-                if (showAiFab) {
+            // 키보드가 올라오면 접는다. 적는 칸이 보일 자리가 먼저다
+            bottomBar = {
+                if (showAiFab || !isReadOnly) {
                     val askBlockedText = stringResource(R.string.ai_ask_blocked_unsaved)
-                    AiAskFab(
-                        mainViewModel = mainViewModel,
-                        screenType = AiScreenTypes.DAILY_RECORD,
-                        screenTitle = stringResource(
-                            R.string.ai_screen_daily_record,
-                            "${uiState.date} ${getDayOfWeekText(uiState.date)}".trim()
-                        ),
-                        contextData = remember(uiState, passUsages) { AiAskContext.dailyRecord(uiState, passUsages) },
-                        onBlockedClick = if (recordDirty) {
-                            {
-                                scope.launch {
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar(askBlockedText)
-                                }
+                    // 사진을 읽는 동안은 정산을 막는다. 사진 결과가 입력창에 들어오기 전에 분석이
+                    // 나가면 그 끼니가 빠진 채 정산되고, 뒤늦게 온 사진 텍스트는 결과와 어긋난다.
+                    val photoBusy = photoProcessingField != null
+                    RecordBottomBar(
+                        visible = !WindowInsets.isImeVisible,
+                        onAnalyze = { activity?.let { mainViewModel.checkAndAnalyze(it) } },
+                        showAnalyze = !isReadOnly,
+                        enabled = !uiState.analyzing && !photoBusy,
+                        strong = uiState.analysisResult.isEmpty() || recordDirty,
+                        side = {
+                            if (showAiFab) {
+                                AiAskFab(
+                                    mainViewModel = mainViewModel,
+                                    screenType = AiScreenTypes.DAILY_RECORD,
+                                    screenTitle = stringResource(
+                                        R.string.ai_screen_daily_record,
+                                        "${uiState.date} ${getDayOfWeekText(uiState.date)}".trim()
+                                    ),
+                                    contextData = remember(uiState, passUsages) { AiAskContext.dailyRecord(uiState, passUsages) },
+                                    inBar = true,
+                                    onBlockedClick = if (recordDirty) {
+                                        {
+                                            scope.launch {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar(askBlockedText)
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    }
+                                )
                             }
-                        } else {
-                            null
                         }
-                    )
+                    ) {
+                        if (uiState.analyzing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = LocalContentColor.current,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            AnimatedAnalyzingText()
+                        } else if (photoBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                stringResource(R.string.analyze_wait_photo),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        } else {
+                            Text(
+                                stringResource(
+                                    if (uiState.analysisResult.isNotEmpty()) R.string.analyze_again
+                                    else R.string.analyze_today
+                                ),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
                 }
             },
             topBar = {
@@ -619,7 +662,7 @@ fun DailyRecordScreen(
                     title = {
                         Column {
                             Text(
-                                text = "${uiState.date} ${getDayOfWeekText(uiState.date)}",
+                                text = recordTitle(uiState.date),
                                 style = MaterialTheme.typography.titleLarge
                             )
                             // 💡 스크롤 위치와 상관없이 그날의 순칼로리가 항상 보이도록 상단바에 함께 표시
@@ -679,6 +722,8 @@ fun DailyRecordScreen(
                 modifier = modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
                     .onSizeChanged { contentWidth = it.width }
                     // 칩 줄 등 자식 가로 스크롤이 남긴 드래그를 받는다 (위 swipeNestedScroll 참고)
                     .nestedScroll(swipeNestedScroll)
@@ -700,43 +745,39 @@ fun DailyRecordScreen(
                         alpha = 1f - (abs(swipeOffset.value) / w) * 0.6f
                     }
                     .verticalScroll(scrollState)
-                    // 아래 AI 버튼(60dp)이 마지막 카드를 가리지 않게 바닥을 띄운다
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp)
+                    .padding(bottom = 16.dp)
             ) {
                 GoalCheckList(
                     goals = goals,
                     date = uiState.date,
                     onToggle = { goal, done -> mainViewModel.saveGoal(goal.withDone(uiState.date, done)) },
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
                 )
-                OutlinedTextField(
-                    value = weightInput,
-                    onValueChange = { text ->
+                BodyNumbersRow(
+                    weight = weightInput,
+                    onWeightChange = { text ->
                         if (text.isEmpty() || text.matches(Regex("""^\d*\.?\d*$"""))) {
                             weightInput = text
                             mainViewModel.updateField("weight", text)
                         }
                     },
-                    label = { Text(stringResource(R.string.weight_label)) },
-                    // 이전 체중이 있으면 그 숫자가 힌트로 보이므로 예시 문구는 없을 때만
-                    placeholder = if (weightHint > 0f) null else {
-                        { Text(stringResource(R.string.weight_placeholder)) }
+                    weightHint = if (weightHint > 0f) formatWeight(weightHint) else "",
+                    steps = stepsText,
+                    onStepsChange = { text ->
+                        if (text.isEmpty() || text.all { it.isDigit() }) {
+                            mainViewModel.updateField("steps", text)
+                        }
                     },
-                    trailingIcon = { Text("kg", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    visualTransformation = weightHintTransformation,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
+                    onRefreshSteps = { refreshSteps() },
                     enabled = !isReadOnly
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-
+                // 키보드로 적고 있는 칸. 이 칸의 추천만 적는 말에 맞춘다.
+                // 칩으로 넣은 뒤나 적어 둔 칸을 다시 열었을 때는 다음 항목을 고르도록 전부 보여준다
+                var typingField by remember(uiState.date) { mutableStateOf<String?>(null) }
                 mainViewModel.categoryList.forEach { category ->
-                    OutlinedTextField(
+                    InputSection(
+                        title = stringResource(category.labelRes),
                         value = when (category.fieldName) {
                             "breakfast" -> uiState.breakfast
                             "lunch" -> uiState.lunch
@@ -746,152 +787,85 @@ fun DailyRecordScreen(
                             "remark" -> uiState.remark
                             else -> ""
                         },
-                        onValueChange = { mainViewModel.updateField(category.fieldName, it) },
-                        label = { Text(stringResource(category.labelRes)) },
-                        placeholder = { Text(stringResource(category.hintRes)) },
+                        onValueChange = {
+                            typingField = category.fieldName
+                            mainViewModel.updateField(category.fieldName, it)
+                        },
+                        hint = stringResource(category.hintRes),
+                        enabled = !isReadOnly,
                         // 식사 항목에만 카메라를 붙인다. 운동·비고는 사진으로 알아낼 수 없다.
-                        trailingIcon = {
+                        action = {
                             if (!isReadOnly && category.fieldName in MEAL_PHOTO_FIELDS) {
-                                if (photoProcessingField == category.fieldName) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp
+                                MealPhotoButton(
+                                    busy = photoProcessingField == category.fieldName,
+                                    onClick = { photoSourceField = category.fieldName }
+                                )
+                            }
+                        }
+                    ) { focused ->
+                        // 즐겨찾기 칩 줄. 식사·운동 칸에만 있고, 정산이 끝난 날에는 넣을 수 없으니 숨긴다
+                        val favoriteKind = FavoriteItemEntity.kindOf(category.fieldName)
+                        if (!isReadOnly && favoriteKind != null) {
+                            val source = if (favoriteKind == FavoriteItemEntity.KIND_MEAL) favoriteMeals else favoriteExercises
+                            val ranked = remember(source, category.fieldName) {
+                                FavoriteRank.rankForField(source, category.fieldName)
+                            }
+                            val typing = focused && typingField == category.fieldName
+                            LaunchedEffect(focused) {
+                                if (!focused && typingField == category.fieldName) typingField = null
+                            }
+                            val typed = when (category.fieldName) {
+                                "breakfast" -> uiState.breakfast
+                                "lunch" -> uiState.lunch
+                                "dinner" -> uiState.dinner
+                                "snack" -> uiState.snack
+                                else -> uiState.exercise
+                            }
+                            val shown = remember(ranked, typed, typing) {
+                                if (typing) FavoriteRank.matching(ranked, typed) else ranked
+                            }
+                            FavoriteChipRow(
+                                field = category.fieldName,
+                                items = shown,
+                                onChip = {
+                                    mainViewModel.updateField(
+                                        category.fieldName,
+                                        if (typing) FavoriteRank.complete(typed, it.text)
+                                        else FavoriteRank.append(typed, it.text)
                                     )
-                                } else {
-                                    IconButton(onClick = {
-                                        photoSourceField = category.fieldName
-                                    }) {
-                                        Text("📷")
-                                    }
+                                    typingField = null
+                                },
+                                onMore = { favoriteSheetField = category.fieldName },
+                                onBand = focused
+                            )
+                        }
+                        if (category.fieldName == "exercise") {
+                            // 지난 날짜에는 두지 않는다. 이제 무엇을 할지 묻는 기능이다
+                            if (uiState.date == mainViewModel.todayDate && !isReadOnly) {
+                                TextButton(
+                                    onClick = {
+                                        mainViewModel.openExerciseSuggest(uiState.date, uiState.exercise)
+                                        showExerciseSuggest = true
+                                    },
+                                    enabled = !uiState.analyzing,
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.suggest_open),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        textDecoration = TextDecoration.Underline,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        minLines = if (category.fieldName == "remark") 3 else 1,
-                        enabled = !isReadOnly
-                    )
-
-                    // 즐겨찾기 칩 줄. 식사·운동 칸에만 있고, 정산이 끝난 날에는 넣을 수 없으니 숨긴다
-                    val favoriteKind = FavoriteItemEntity.kindOf(category.fieldName)
-                    if (!isReadOnly && favoriteKind != null) {
-                        val source = if (favoriteKind == FavoriteItemEntity.KIND_MEAL) favoriteMeals else favoriteExercises
-                        val ranked = remember(source, category.fieldName) {
-                            FavoriteRank.rankForField(source, category.fieldName)
-                        }
-                        FavoriteChipRow(
-                            field = category.fieldName,
-                            items = ranked,
-                            onChip = { mainViewModel.insertFavorites(category.fieldName, listOf(it.text)) },
-                            onMore = { favoriteSheetField = category.fieldName },
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
-
-                    // 👣 걸음수 필드는 '운동' 바로 아래에 배치 (오늘이면 자동 기입, 직접 수정도 가능)
-                    if (category.fieldName == "exercise") {
-                        val isToday = uiState.date == mainViewModel.todayDate
-                        // 지난 날짜에는 두지 않는다. 이제 무엇을 할지 묻는 기능이다
-                        if (isToday && !isReadOnly) {
-                            AssistChip(
-                                onClick = {
-                                    mainViewModel.openExerciseSuggest(uiState.date, uiState.exercise)
-                                    showExerciseSuggest = true
-                                },
-                                enabled = !uiState.analyzing,
-                                label = { Text(stringResource(R.string.suggest_open)) }
-                            )
-                        }
-                        OutlinedTextField(
-                            value = stepsText,
-                            onValueChange = { text ->
-                                if (text.isEmpty() || text.all { it.isDigit() }) {
-                                    mainViewModel.updateField("steps", text)
-                                }
-                            },
-                            label = { Text(stringResource(R.string.steps_label)) },
-                            placeholder = { Text(stringResource(R.string.steps_placeholder)) },
-                            supportingText = {
-                                Text(
-                                    stringResource(
-                                        if (isToday) R.string.steps_support_today
-                                        else R.string.steps_support_past
-                                    )
+                            // 운동 이용권의 남은 양. 지금 적은 운동에 키워드가 있으면 "오늘 차감"이 붙는다
+                            if (showPassHint) {
+                                PassHintRow(
+                                    usages = passUsages,
+                                    exerciseText = uiState.exercise,
+                                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
                                 )
-                            },
-                            trailingIcon = {
-                                if (!isReadOnly) {
-                                    IconButton(onClick = { refreshSteps() }) {
-                                        Icon(
-                                            Icons.Default.Refresh,
-                                            contentDescription = stringResource(R.string.cd_refresh_steps)
-                                        )
-                                    }
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            enabled = !isReadOnly
-                        )
-                        // 운동 이용권의 남은 양. 지금 적은 운동에 키워드가 있으면 "오늘 차감"이 붙는다
-                        if (showPassHint) {
-                            PassHintRow(
-                                usages = passUsages,
-                                exerciseText = uiState.exercise,
-                                modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 6.dp)
-                            )
-                        }
-                    }
-                }
-
-                // 💡 읽기 전용 모드에서는 분석 버튼 숨기기
-                if (!isReadOnly) {
-                    // 사진을 읽는 동안은 정산을 막는다. 사진 결과가 입력창에 들어오기 전에 분석이
-                    // 나가면 그 끼니가 빠진 채 정산되고, 뒤늦게 온 사진 텍스트는 결과와 어긋난다.
-                    val photoBusy = photoProcessingField != null
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Button(
-                        onClick = {
-                            activity?.let { mainViewModel.checkAndAnalyze(it) }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        enabled = !uiState.analyzing && !photoBusy
-                    ) {
-                        if (uiState.analyzing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            AnimatedAnalyzingText()
-                        } else if (photoBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                stringResource(R.string.analyze_wait_photo),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        } else {
-                            Text(
-                                stringResource(
-                                    if (uiState.analysisResult.isNotEmpty()) R.string.analyze_again
-                                    else R.string.analyze_today
-                                ),
-                                style = MaterialTheme.typography.titleMedium
-                            )
+                            }
                         }
                     }
                 }
@@ -909,7 +883,7 @@ fun DailyRecordScreen(
                         resultCardY = it.positionInParent().y.toInt()
                     }
                 ) {
-                    Column {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                         Spacer(modifier = Modifier.height(24.dp))
                         // 제목 줄. 카드 안에 카드가 들어가지 않도록 바깥 카드는 없애고 제목만 둔다.
                         // 리포트 본문(AnalysisReport)이 끼니·운동·목표 카드를 배경 위에 직접 깐다.
@@ -974,6 +948,11 @@ fun DailyRecordScreen(
         }
     }
 }
+
+/** 상단 제목. 올해면 "8월 3일 월요일", 다른 해면 연도까지 적는다 */
+private fun recordTitle(date: String): String =
+    if (date.take(4) == Calendar.getInstance().get(Calendar.YEAR).toString()) fullDayText(date)
+    else "$date ${getDayOfWeekText(date)}"
 
 /** "✅ 방금 완료!" 배지 — 결과가 새로 도착했음을 알린다 */
 @Composable
@@ -1132,25 +1111,3 @@ private fun AnimatedAnalyzingText() {
 /** 55.0 → "55", 55.3 → "55.3" */
 private fun formatWeight(kg: Float): String =
     if (kg % 1f == 0f) kg.toInt().toString() else kg.toString()
-
-/**
- * 칸이 비었을 때 [hint]를 흐린 글씨로 보여준다. 실제 값은 빈칸 그대로다.
- * placeholder는 라벨이 있으면 칸을 눌러야만 보여서, 누르지 않아도 보이도록 이쪽을 쓴다.
- */
-private class EmptyHintTransformation(
-    private val hint: String,
-    private val color: Color
-) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        if (text.isNotEmpty() || hint.isEmpty()) {
-            return TransformedText(text, OffsetMapping.Identity)
-        }
-        val shown = AnnotatedString(hint, SpanStyle(color = color))
-        // 힌트 안으로는 커서가 들어갈 수 없다
-        val mapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int) = 0
-            override fun transformedToOriginal(offset: Int) = 0
-        }
-        return TransformedText(shown, mapping)
-    }
-}

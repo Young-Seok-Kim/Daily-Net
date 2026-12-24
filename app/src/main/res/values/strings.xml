@@ -337,12 +337,9 @@
     <string name="toast_subscription_verify_pending">Payment complete. Your subscription will be activated shortly.</string>
 
     <!-- Daily record screen -->
-    <string name="weight_label">Current weight (kg)</string>
-    <string name="weight_placeholder">e.g. 75.5</string>
-    <string name="steps_label">Steps 👣</string>
-    <string name="steps_placeholder">Filled in automatically</string>
-    <string name="steps_support_today">Today\'s steps fill in automatically · tap refresh if nothing appears</string>
-    <string name="steps_support_past">Leave it empty and that day\'s steps fill in automatically</string>
+    <string name="input_weight">Weight</string>
+    <!-- 걸음 수 뒤에 붙는 단위. 영어는 라벨이 이미 Steps라 비운다 -->
+    <string name="input_steps_unit"></string>
     <string name="cd_refresh_steps">Refresh steps</string>
     <string name="steps_health_connect_unavailable">Health Connect is not available on this device</string>
     <string name="steps_load_failed">Could not load your steps</string>

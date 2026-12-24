@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,12 +75,18 @@ fun FavoriteChipRow(
     items: List<FavoriteItemEntity>,
     onChip: (FavoriteItemEntity) -> Unit,
     onMore: () -> Unit,
+    /** 적는 중이라 바탕이 민트인지. 칩이 묻히지 않게 배경색으로 바꾼다 */
+    onBand: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    // 적는 말에 맞춰 순서가 바뀌면 맨 앞이 보이게 되돌린다
+    val scroll = rememberScrollState()
+    val first = items.firstOrNull()?.text
+    LaunchedEffect(first) { scroll.scrollTo(0) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .horizontalScroll(scroll),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -107,8 +114,10 @@ fun FavoriteChipRow(
                     onClick = { onChip(item) },
                     label = { Text(item.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = SuggestionChipDefaults.suggestionChipColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        containerColor = if (onBand) MaterialTheme.colorScheme.background
+                        else MaterialTheme.colorScheme.secondaryContainer,
+                        labelColor = if (onBand) MaterialTheme.colorScheme.onBackground
+                        else MaterialTheme.colorScheme.onSecondaryContainer
                     ),
                     border = null
                 )
@@ -124,7 +133,8 @@ fun FavoriteChipRow(
                     contentDescription = null,
                     modifier = Modifier.size(AssistChipDefaults.IconSize)
                 )
-            }
+            },
+            border = null
         )
     }
 }

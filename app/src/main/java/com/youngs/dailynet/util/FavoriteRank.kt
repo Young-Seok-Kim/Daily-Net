@@ -77,6 +77,27 @@ object FavoriteRank {
         return if (base.isEmpty()) trimmed else "$base, $trimmed"
     }
 
+    /** 지금 적고 있는 말. 마지막 쉼표 뒤다 */
+    private fun typing(text: String): String = KoreanMatch.keysOf(text.substringAfterLast(','))
+
+    /**
+     * 적는 동안 보여줄 항목. 지금 적고 있는 말에 맞는 것만 남기고, 그 말로 시작하는 것을 앞에 둔다.
+     * 아직 적은 말이 없으면(빈칸이거나 쉼표 바로 뒤) [ranked] 그대로다.
+     */
+    fun matching(ranked: List<FavoriteItemEntity>, text: String): List<FavoriteItemEntity> {
+        val key = typing(text)
+        if (key.isEmpty()) return ranked
+        return ranked.map { it to KoreanMatch.find(it.text, key) }
+            .filter { it.second >= 0 }
+            .sortedBy { if (it.second == 0) 0 else 1 }
+            .map { it.first }
+    }
+
+    /** 적는 중에 칩을 눌렀을 때의 글. 적고 있던 말을 그 항목으로 바꾼다. 맞지 않는 항목이면 뒤에 이어 붙인다 */
+    fun complete(text: String, item: String): String =
+        if (KoreanMatch.find(item, typing(text)) < 0) append(text, item)
+        else append(text.substringBeforeLast(',', ""), item)
+
     /** 여러 항목을 한 번에 이어 붙인다 (시트에서 여러 개 골랐을 때) */
     fun appendAll(current: String, items: List<String>): String =
         items.fold(current) { acc, item -> append(acc, item) }

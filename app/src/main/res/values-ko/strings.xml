@@ -335,12 +335,9 @@
     <string name="toast_subscription_verify_pending">결제가 완료되었습니다. 구독은 잠시 후 반영됩니다.</string>
 
     <!-- 정산 화면 -->
-    <string name="weight_label">현재 체중 (kg)</string>
-    <string name="weight_placeholder">예: 75.5</string>
-    <string name="steps_label">걸음수 👣</string>
-    <string name="steps_placeholder">자동으로 채워져요</string>
-    <string name="steps_support_today">오늘 걸음 수가 자동 반영됩니다 · 안 보이면 새로고침을 눌러주세요</string>
-    <string name="steps_support_past">비어 있으면 그날 걸음 수가 자동으로 채워집니다</string>
+    <string name="input_weight">체중</string>
+    <!-- 걸음 수 뒤에 붙는 단위. 영어는 라벨이 이미 Steps라 비운다 -->
+    <string name="input_steps_unit">보</string>
     <string name="cd_refresh_steps">걸음수 새로고침</string>
     <string name="steps_health_connect_unavailable">이 기기에서는 Health Connect를 쓸 수 없어요</string>
     <string name="steps_load_failed">걸음 수를 불러오지 못했어요</string>
