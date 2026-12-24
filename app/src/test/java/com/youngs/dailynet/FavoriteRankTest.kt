@@ -135,4 +135,55 @@ class FavoriteRankTest {
         val meals = listOf(meal("도보", lunch = 1))
         assertEquals(listOf("도보"), FavoriteRank.rankForField(meals, "lunch").map { it.text })
     }
+
+    private val foods = listOf(meal("샐러드"), meal("돼지고기 김치찜"), meal("김치찌개"), meal("닭가슴살"), meal("과자"), meal("밥"), meal("비빔밥"))
+    private fun shown(typed: String) = FavoriteRank.matching(foods, typed).map { it.text }
+
+    @Test
+    fun `치는 중인 한글에 맞는 항목만 나온다`() {
+        // 김치 → 기, 김, 김ㅊ, 김치. 그 말로 시작하는 것이 먼저다
+        for (typed in listOf("기", "김", "김ㅊ", "김치", "김칮", "샐러드, 김")) {
+            assertEquals(typed, "김치찌개", shown(typed).first())
+            assertFalse(typed, "샐러드" in shown(typed))
+        }
+        assertEquals(listOf("김치찌개", "돼지고기 김치찜"), shown("김치"))
+        for (typed in listOf("ㄷ", "다", "달", "닭", "닭가")) assertTrue(typed, "닭가슴살" in shown(typed))
+        for (typed in listOf("고", "과", "과ㅈ")) assertTrue(typed, "과자" in shown(typed))
+        assertEquals(listOf("돼지고기 김치찜"), shown("고기김치"))
+        assertEquals(emptyList<String>(), shown("피자"))
+    }
+
+    @Test
+    fun `밥을 치는 동안 월병은 나오지 않는다`() {
+        val items = listOf(meal("월병"), meal("비빔밥"), meal("밥"), meal("밥 1공기"))
+        for (typed in listOf("ㅂ", "바", "밥")) {
+            assertFalse(typed, "월병" in FavoriteRank.matching(items, typed).map { it.text })
+        }
+        assertEquals(listOf("밥", "밥 1공기", "비빔밥"), FavoriteRank.matching(items, "밥").map { it.text })
+    }
+
+    @Test
+    fun `적은 말이 없으면 순서 그대로 전부 나온다`() {
+        for (typed in listOf("", "샐러드,", "샐러드, ")) assertEquals(typed, foods, FavoriteRank.matching(foods, typed))
+    }
+
+    @Test
+    fun `맞는 칩은 적던 말을 바꾸고 다른 칩은 이어 붙인다`() {
+        assertEquals("김치찌개", FavoriteRank.complete("김ㅊ", "김치찌개"))
+        assertEquals("샐러드, 김치찌개", FavoriteRank.complete("샐러드, 김", "김치찌개"))
+        assertEquals("비빔밥", FavoriteRank.complete("밥", "비빔밥"))
+        assertEquals("김, 샐러드", FavoriteRank.complete("김", "샐러드"))
+        assertEquals("샐러드, 밥", FavoriteRank.complete("샐러드, ", "밥"))
+    }
+
+    @Test
+    fun `항목이 천 개여도 한 글자에 걸리는 시간이 짧다`() {
+        val many = List(1000) { meal("돼지고기 김치찌개 $it") }
+        repeat(50) { FavoriteRank.matching(many, "김치ㅉ") }
+        val start = System.nanoTime()
+        repeat(50) { FavoriteRank.matching(many, "김치ㅉ") }
+        val ms = (System.nanoTime() - start) / 50 / 1e6
+        println("MATCH_MS=$ms")
+        assertTrue("$ms ms", ms < 16)
+    }
 }

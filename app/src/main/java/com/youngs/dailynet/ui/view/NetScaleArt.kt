@@ -97,7 +97,6 @@ class NetScaleArt(
             fill.color = if (burn) palette.burn else palette.eat
             rect.set(left, y + 1f, left + BLOCK, y + h - 0.5f)
             canvas.drawRoundRect(rect, 2f, 2f, fill)
-            if (h < MIN_LABEL) return@forEachIndexed
 
             number.color = ink
             // 낮은 블록에서는 글자를 블록 높이에 맞춰 줄인다
@@ -143,7 +142,9 @@ class NetScaleArt(
         private const val FULCRUM = 24f
         private const val ARM = 86f
         private const val BLOCK = 104f
-        private const val MIN_LABEL = 12.5f
+
+        /** 블록의 최소 높이. 걸음·간식처럼 작은 값도 이름과 숫자가 읽혀야 한다. 이보다 작은 값끼리는 높이가 같다 */
+        private const val MIN_BLOCK = 13f
         private const val MAX_PER_KCAL = 0.066f
 
         /** 받침·저울대·합계 글자와 기울어 올라가는 몫 */
@@ -157,14 +158,23 @@ class NetScaleArt(
 
         /** 다 올렸을 때 더 높은 쪽이 들어가도록 배율을 잡는다. 올리는 동안 블록 크기가 변하지 않는다 */
         private fun perKcal(items: List<ScaleItem>, height: Float): Float {
-            val heaviest = max(
-                items.filterNot { it.kind.isBurn }.sumOf { it.kcal },
-                items.filter { it.kind.isBurn }.sumOf { it.kcal }
-            )
-            return min(MAX_PER_KCAL, (height - RESERVED) / heaviest.coerceAtLeast(1))
+            val (burn, eat) = items.partition { it.kind.isBurn }
+            fun tallest(perKcal: Float) =
+                listOf(eat, burn).maxOf { side -> side.sumOf { blockHeight(it, perKcal).toDouble() } }
+
+            val room = height - RESERVED
+            if (tallest(MAX_PER_KCAL) <= room) return MAX_PER_KCAL
+            // 최소 높이로 늘어난 블록이 있어 나눗셈 한 번으로는 못 구한다. 반씩 좁혀 찾는다
+            var low = 0f
+            var high = MAX_PER_KCAL
+            repeat(16) {
+                val mid = (low + high) / 2
+                if (tallest(mid) <= room) low = mid else high = mid
+            }
+            return low
         }
 
-        private fun blockHeight(item: ScaleItem, perKcal: Float): Float = max(3f, item.kcal * perKcal)
+        private fun blockHeight(item: ScaleItem, perKcal: Float): Float = max(MIN_BLOCK, item.kcal * perKcal)
 
         /**
          * 도면 좌표 ([x], [y])에 놓인 블록. 다 올린 저울을 기준으로 한다. 블록 밖이면 null.

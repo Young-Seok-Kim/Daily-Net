@@ -17,9 +17,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -32,13 +35,14 @@ import com.youngs.dailynet.ui.theme.DailyNetTheme
 import com.youngs.dailynet.ui.theme.DnDimens
 import com.youngs.dailynet.ui.theme.DnTheme
 import com.youngs.dailynet.ui.theme.Ink
+import com.youngs.dailynet.util.FavoriteRank
 
 /**
  * 스토어 스크린샷용 화면. 디버그 빌드에만 들어간다.
  * 실제 앱의 화면 부품에 지어낸 기록을 넣어 그린다. 로그인도 개인 기록도 필요 없다.
  *
  * adb shell am start -n com.youngs.dailynet/.ui.view.StoreShotActivity -e shot home
- * (home / over / report / month / input / weight / ai / inbody)
+ * (home / over / report / month / input / empty / weight / ai / inbody)
  */
 class StoreShotActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +55,8 @@ class StoreShotActivity : ComponentActivity() {
                     "over" -> HomeShot(listOf(overDay) + homeRecords, -7879)
                     "report" -> ReportShot()
                     "month" -> MonthShot()
-                    "input" -> InputShot()
+                    "input" -> InputShot(filled = true)
+                    "empty" -> InputShot(filled = false)
                     "weight" -> WeightShot()
                     "ai" -> AiShot()
                     "inbody" -> InbodyShot()
@@ -228,39 +233,56 @@ private fun PlainScreen(title: @Composable () -> Unit, content: @Composable Colu
     }
 }
 
-/** 정산 입력. 칸 모양은 DailyRecordScreen 과 같다 */
+/** 정산 입력. DailyRecordScreen 과 같은 부품을 쓴다. 비운 모습은 "empty" */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun InputShot() = PlainScreen(
-    title = { Text("2026-08-03 ${getDayOfWeekText("2026-08-03")}", style = MaterialTheme.typography.titleLarge) }
-) {
-    Field(R.string.weight_label, "69.9") { Text("kg") }
-    HorizontalDivider(Modifier.padding(vertical = 12.dp))
-    val camera = @Composable { Text("\uD83D\uDCF7") }
-    Field(R.string.category_breakfast, "그릭요거트, 블루베리", camera)
-    Chips("breakfast", "바나나 1개", "우유 200ml", "삶은 달걀")
-    Field(R.string.category_lunch, "비빔밥", camera)
-    Chips("lunch", "샐러드", "된장국", "김밥 1줄")
-    Field(R.string.category_dinner, "두부김치, 국 1그릇", camera)
-    Chips("dinner", "두부", "닭가슴살 100g")
-    Field(R.string.category_exercise, "달리기 30분") {}
-    Field(R.string.steps_label, "8,412") { Icon(Icons.Default.Refresh, null) }
-    Spacer(Modifier.height(16.dp))
-    Button({}, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) {
-        Text(stringResource(R.string.analyze_today), style = MaterialTheme.typography.titleMedium)
+private fun InputShot(filled: Boolean) {
+    @Composable
+    fun section(title: Int, hint: Int, text: String, vararg chips: String, photo: Boolean = true) {
+        var value by remember { mutableStateOf(if (filled) text else "") }
+        InputSection(
+            title = stringResource(title), value = value, onValueChange = { value = it },
+            hint = stringResource(hint), enabled = true,
+            action = { if (photo) MealPhotoButton(busy = false, onClick = {}) }
+        ) { focused ->
+            val items = chips.map { FavoriteItemEntity(kind = FavoriteItemEntity.KIND_MEAL, text = it) }
+            if (chips.isNotEmpty()) FavoriteChipRow(
+                field = "", items = if (focused) FavoriteRank.matching(items, value) else items,
+                onChip = { value = FavoriteRank.complete(value, it.text) }, onMore = {}, onBand = focused
+            )
+        }
+    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(fullDayText("2026-08-03"), style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = { IconButton({}) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        },
+        bottomBar = {
+            RecordBottomBar(visible = !WindowInsets.isImeVisible, onAnalyze = {}, showAnalyze = true, enabled = true, strong = true, side = {
+                Surface(
+                    shape = RoundedCornerShape(DnDimens.RadiusTile), color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.size(56.dp)
+                ) { Box(contentAlignment = Alignment.Center) { Text("AI", style = MaterialTheme.typography.titleMedium) } }
+            }) { Text(stringResource(R.string.analyze_today), style = MaterialTheme.typography.titleMedium) }
+        }
+    ) { padding ->
+        var steps by remember { mutableStateOf(if (filled) "8412" else "") }
+        var weight by remember { mutableStateOf(if (filled) "69.9" else "") }
+        Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState())) {
+            BodyNumbersRow(weight, { weight = it }, "70.1", steps, { steps = it }, {}, enabled = true)
+            section(R.string.category_breakfast, R.string.category_breakfast_hint, "그릭요거트, 블루베리", "바나나 1개", "우유 200ml")
+            section(R.string.category_lunch, R.string.category_lunch_hint, "비빔밥", "샐러드", "된장국", "김밥 1줄")
+            section(R.string.category_dinner, R.string.category_dinner_hint, "두부김치, 국 1그릇", "두부", "닭가슴살 100g")
+            section(R.string.category_snack, R.string.category_snack_hint, "아메리카노", "아몬드")
+            section(R.string.category_exercise, R.string.category_exercise_hint, "달리기 30분", "걷기 30분", photo = false)
+            section(R.string.category_remark, R.string.category_remark_hint, "", photo = false)
+        }
     }
 }
-
-@Composable
-private fun Field(label: Int, value: String, trailing: @Composable () -> Unit) = OutlinedTextField(
-    value = value, onValueChange = {}, label = { Text(stringResource(label)) }, trailingIcon = trailing,
-    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(12.dp), singleLine = true
-)
-
-@Composable
-private fun Chips(field: String, vararg names: String) = FavoriteChipRow(
-    field = field, items = names.map { FavoriteItemEntity(kind = FavoriteItemEntity.KIND_MEAL, text = it) },
-    onChip = {}, onMore = {}, modifier = Modifier.padding(bottom = 4.dp)
-)
 
 @Composable
 private fun WeightShot() = PlainScreen(title = { Text(stringResource(R.string.weight_trend_title)) }) {
