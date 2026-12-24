@@ -1788,6 +1788,26 @@ class MainViewModel @Inject constructor(
         }
 
 
+    /**
+     * 홈 저울의 시트에서 [fieldName] 칸 하나만 고쳐 그날을 다시 분석한다.
+     * 저장된 기록을 그대로 불러와 그 칸만 바꾸므로 다른 칸의 글은 달라지지 않는다. 분석은 하루 전체로 나간다.
+     *
+     * 돌려준 Job이 끝나면 분석이 시작됐거나(uiState.analyzing) 시작하지 못한 것이다.
+     */
+    fun reanalyzeWith(activity: android.app.Activity, date: String, fieldName: String, text: String) =
+        viewModelScope.launch {
+            if (_uiState.value.analyzing) return@launch
+            prepareDailyRecordData(date).join()
+            // 불러오지 못했으면 다른 날의 기록을 덮어쓰지 않게 그만둔다
+            if (_uiState.value.date != date || !_uiState.value.finalized) {
+                toast(R.string.toast_error, context.getString(R.string.error_unknown))
+                return@launch
+            }
+            updateField(fieldName, text)
+            _uiState.update { it.copy(analyzing = true) }
+            checkAndAnalyze(activity)
+        }
+
     fun checkAndAnalyze(activity: android.app.Activity) {
         viewModelScope.launch {
             // 누른 즉시 진행 표시를 켠다.

@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import com.youngs.dailynet.R
+import com.youngs.dailynet.util.FavoriteRank
+import kotlinx.coroutines.launch
 import com.youngs.dailynet.ui.theme.DnDimens
 import com.youngs.dailynet.ui.theme.DnTheme
 import com.youngs.dailynet.ui.theme.NetColors
@@ -289,14 +291,46 @@ fun MainScreen(
 
     openedItem?.let { kind ->
         if (latest != null) {
+            val field = kind.inputField()
+            val favorites by (if (kind == ScaleKind.WORKOUT) mainViewModel.favoriteExercises else mainViewModel.favoriteMeals)
+                .collectAsState()
+            val sheetActivity = LocalContext.current as? android.app.Activity
+            val sheetScope = rememberCoroutineScope()
+            val analyzing = mainViewModel.uiState.collectAsState().value.analyzing
+            // 누른 순간부터 분석 표시가 켜지기까지, 기록을 불러오는 짧은 사이
+            var starting by remember { mutableStateOf(false) }
+            // 다시 분석하느라 불러온 기록을 남겨 두면 다음에 입력 화면을 열 때 잠깐 비친다
+            var touched by remember { mutableStateOf(false) }
+            fun close() {
+                openedItem = null
+                if (touched) {
+                    mainViewModel.onResultStreamed()
+                    mainViewModel.clearTodayDraft()
+                }
+            }
             ScaleItemSheet(
                 record = latest,
                 kind = kind,
+                busy = starting || analyzing,
+                favorites = remember(favorites, field) {
+                    if (field == null) emptyList() else FavoriteRank.rankForField(favorites, field)
+                },
+                onReanalyze = { name, text ->
+                    if (sheetActivity != null) {
+                        starting = true
+                        touched = true
+                        val job = mainViewModel.reanalyzeWith(sheetActivity, latest.date, name, text)
+                        sheetScope.launch {
+                            job.join()
+                            starting = false
+                        }
+                    }
+                },
                 onOpenDay = {
-                    openedItem = null
+                    close()
                     onNavigateToDetail(latest.date)
                 },
-                onDismiss = { openedItem = null }
+                onDismiss = ::close
             )
         }
     }

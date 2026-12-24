@@ -74,7 +74,8 @@ fun FavoriteChipRow(
     field: String,
     items: List<FavoriteItemEntity>,
     onChip: (FavoriteItemEntity) -> Unit,
-    onMore: () -> Unit,
+    /** null이면 "더보기"를 두지 않는다 */
+    onMore: (() -> Unit)?,
     /** 적는 중이라 바탕이 민트인지. 칩이 묻히지 않게 배경색으로 바꾼다 */
     onBand: Boolean = false,
     modifier: Modifier = Modifier
@@ -124,7 +125,7 @@ fun FavoriteChipRow(
             }
         }
 
-        AssistChip(
+        if (onMore != null) AssistChip(
             onClick = onMore,
             label = { Text(stringResource(R.string.fav_more)) },
             trailingIcon = {

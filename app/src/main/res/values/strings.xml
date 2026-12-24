@@ -738,6 +738,10 @@
     <string name="net_side_eaten">Ate</string>
     <string name="home_scale_hint">Tap a block for details.</string>
     <string name="scale_item_open_day">View the whole day</string>
+    <string name="scale_item_edit">Edit and analyze again</string>
+    <string name="scale_item_edit_note">The whole day is analyzed again, so other calories may change slightly.</string>
+    <string name="scale_item_overwrite_title">You corrected some calories</string>
+    <string name="scale_item_overwrite_body">Analyzing again replaces them with the AI values.</string>
     <string name="scale_item_no_list">This record has no itemized list.</string>
     <string name="scale_item_bmr">Calories your body uses in a day just to breathe and stay warm, even at rest.</string>
     <string name="home_total_burned">%1$d days: %2$s kcal more burned.</string>
