@@ -366,6 +366,10 @@
     <string name="ai_report_title">AI analysis report</string>
     <string name="badge_just_done">Just finished</string>
     <string name="analyzing_wait">Analysis in progress. Please wait a moment</string>
+    <string name="leave_unsaved_title">You have entries you haven\'t analyzed</string>
+    <string name="leave_unsaved_body">If you leave now, what you typed will be lost.</string>
+    <string name="leave_unsaved_confirm">Leave</string>
+    <string name="leave_unsaved_stay">Keep editing</string>
     <string name="analyze_wait_photo">Reading the photo…</string>
     <string name="analyzing_title">🤖 AI is analyzing</string>
     <string name="analyzing_inline">AI is analyzing</string>
