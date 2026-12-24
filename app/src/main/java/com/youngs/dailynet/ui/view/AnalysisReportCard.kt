@@ -1,9 +1,10 @@
 package com.youngs.dailynet.ui.view
 
-import androidx.compose.foundation.background
+import com.youngs.dailynet.ui.theme.number
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,7 +49,7 @@ data class ReportEditTarget(
 )
 
 /**
- * 분석 결과를 구조(AnalysisDetail)에서 카드로 그린 리포트.
+ * 분석 결과를 구조(AnalysisDetail)에서 그린 리포트. 카드로 쪼개지 않고 얇은 선으로만 나눈 목록 하나다.
  *
  * 순서: 요약(저울 + 순칼로리 + 권장 대비) → 끼니 카드 4장 → 운동 카드 → 목표 가이드
  * → 일주일 예상 → 총평.
@@ -145,7 +145,7 @@ fun AnalysisReport(
         WeekProjectionCard(net = detail.totals.net)
 
         if (detail.evaluation.isNotBlank()) {
-            DnCard {
+            ReportBlock {
                 Text(
                     text = stringResource(R.string.report_eval_title),
                     style = MaterialTheme.typography.titleMedium
@@ -167,7 +167,18 @@ fun AnalysisReport(
     }
 }
 
-/** 끼니 카드 한 장: 헤더(끼니명 + kcal) → 항목 → 탄단지 스택 바 + 칩 → AI 한줄평 */
+/** 리포트의 한 구간. 위에 얇은 선을 긋고 여백만 준다 */
+@Composable
+internal fun ReportBlock(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(modifier = Modifier.height(14.dp))
+        content()
+        Spacer(modifier = Modifier.height(2.dp))
+    }
+}
+
+/** 끼니 구간: 끼니명 + kcal → 항목 → 탄단지 막대와 한 줄 → AI 한줄평 */
 @Composable
 private fun MealCard(
     title: String,
@@ -178,8 +189,7 @@ private fun MealCard(
     editable: Boolean,
     onItemClick: (Int, AnalysisItem) -> Unit
 ) {
-    val net = DnTheme.net
-    DnCard {
+    ReportBlock {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
@@ -188,10 +198,9 @@ private fun MealCard(
             )
             KcalValue(
                 value = total,
-                style = MaterialTheme.typography.titleLarge,
-                color = net.deficit,
+                style = MaterialTheme.typography.headlineSmall.number(),
                 withUnit = true,
-                unitStyle = MaterialTheme.typography.titleSmall
+                unitStyle = MaterialTheme.typography.labelMedium
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
@@ -204,45 +213,28 @@ private fun MealCard(
             )
         } else {
             items.forEachIndexed { i, item ->
-                ItemRow(item = item, sign = "", editable = editable, onClick = { onItemClick(i, item) })
+                ItemRow(item = item, editable = editable, onClick = { onItemClick(i, item) })
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MacroStackBar(
-                carb = macros.carb, protein = macros.protein, fat = macros.fat,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            MacroChipRow(
-                carbLabel = stringResource(R.string.macro_carb),
-                proteinLabel = stringResource(R.string.macro_protein),
-                fatLabel = stringResource(R.string.macro_fat),
-                carb = macros.carb, protein = macros.protein, fat = macros.fat
-            )
-        }
+        MacroStackBar(
+            carb = macros.carb, protein = macros.protein, fat = macros.fat,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        MacroLegend(carb = macros.carb, protein = macros.protein, fat = macros.fat)
         if (description.isNotBlank()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.Top) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 7.dp)
-                        .size(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(net.mint)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
-/** 운동 카드: 제목 + 합계, 항목마다 왼쪽 민트 바 · 이름 · 시간/강도 · -kcal */
+/** 운동 구간: 제목 + 합계, 항목마다 이름 · 시간/강도 · kcal */
 @Composable
 private fun ExerciseCard(
     items: List<AnalysisItem>,
@@ -250,7 +242,7 @@ private fun ExerciseCard(
     editable: Boolean,
     onItemClick: (Int, AnalysisItem) -> Unit
 ) {
-    DnCard {
+    ReportBlock {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.report_exercise_title),
@@ -275,9 +267,7 @@ private fun ExerciseCard(
             items.forEachIndexed { i, item ->
                 ItemRow(
                     item = item,
-                    sign = "-",
                     editable = editable,
-                    accentBar = true,
                     onClick = { onItemClick(i, item) }
                 )
             }
@@ -290,7 +280,7 @@ private fun ExerciseCard(
 private fun GoalCard(detail: AnalysisDetail) {
     val net = DnTheme.net
     val rec = detail.recommended
-    DnCard {
+    ReportBlock {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.report_goal_guide),
@@ -324,18 +314,13 @@ private fun GoalCard(detail: AnalysisDetail) {
 /**
  * 항목 한 줄. 이름 · 양(옅게) · kcal. 행 전체가 눌려 kcal 수정 창이 뜬다 (연필 아이콘 하나보다 훨씬 넓다).
  * 사용자가 고친 항목은 AI가 냈던 값을 작게 같이 보여줘서 무엇을 얼마나 고쳤는지 보이게 한다.
- *
- * @param accentBar 운동 항목처럼 왼쪽에 민트 바를 세울지
  */
 @Composable
 private fun ItemRow(
     item: AnalysisItem,
-    sign: String,
     editable: Boolean,
-    accentBar: Boolean = false,
     onClick: () -> Unit
 ) {
-    val net = DnTheme.net
     val rowModifier = Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(DnDimens.RadiusChip))
@@ -343,16 +328,6 @@ private fun ItemRow(
         .padding(vertical = 6.dp)
 
     Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
-        if (accentBar) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(22.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(net.mint)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-        }
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
             Text(
                 text = item.name,
@@ -373,11 +348,10 @@ private fun ItemRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = sign + String.format(Locale.getDefault(), "%,d", item.kcal),
-                style = MaterialTheme.typography.titleMedium.tabular(),
+                text = formatKcal(item.kcal),
+                style = MaterialTheme.typography.titleLarge.number(),
                 color = when {
                     item.isEdited -> MaterialTheme.colorScheme.tertiary
-                    sign == "-" -> net.deficit
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )

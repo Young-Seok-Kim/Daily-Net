@@ -1,5 +1,12 @@
 package com.youngs.dailynet.ui.view
 
+import com.youngs.dailynet.ui.theme.number
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -7,15 +14,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -40,7 +44,6 @@ import com.youngs.dailynet.ui.theme.NetColors
 import com.youngs.dailynet.ui.theme.tabular
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,7 +59,6 @@ import androidx.core.content.ContextCompat
 import com.youngs.dailynet.data.model.AiScreenTypes
 import com.youngs.dailynet.data.model.DailyRecordModel
 import com.youngs.dailynet.ui.viewmodel.MainViewModel
-import androidx.core.content.edit
 import com.youngs.dailynet.util.Constants
 import com.youngs.dailynet.util.HolidayProvider
 import kotlinx.coroutines.Dispatchers
@@ -223,10 +225,28 @@ fun MainScreen(
     var selectedDateToDelete by remember { mutableStateOf<String?>(null) }
     val userProfile by mainViewModel.userProfile.collectAsState()
     val isPagingLoading by mainViewModel.isPagingLoading.collectAsState()
-    val isLastPageReached = mainViewModel.isLastPageReached
 
 
     val listState = mainViewModel.mainListState
+
+    // 저울에 올릴 하루: 분석을 마친 가장 최근 기록. 오늘을 정산하기 전이면 어제가 보인다
+    val latest = remember(dailyRecords) { dailyRecords.firstOrNull { it.hasNutritionData || it.netCalories != 0 } }
+    val fieldColor = DnTheme.net.field(latest?.netCalories ?: 0)
+    // 목록 막대의 배율. 하루 이상치가 나머지를 눕히지 않게 90퍼센타일로 잡는다
+    val barScale = remember(dailyRecords) { ledgerScale(dailyRecords) }
+
+    // 예전에는 추이 차트를 과거로 밀 때 다음 기록을 받아왔다. 이제는 목록 끝에 가까워지면 받는다
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 5
+        }
+    }
+    LaunchedEffect(nearEnd, dailyRecords.size) {
+        if (nearEnd && dailyRecords.isNotEmpty() && !mainViewModel.isLastPageReached) {
+            mainViewModel.loadMoreDailyRecords()
+        }
+    }
 
     // 펼쳐둔 주·달은 mainViewModel이 들고 있다. 상세·월 정산에 갔다 돌아와도 그대로 남도록
     // (여기서 remember로 들고 있으면 화면을 옮길 때 전부 접힌다).
@@ -371,14 +391,16 @@ fun MainScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "DailyNet",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold
+                            text = latest?.let { fullDayText(it.date) } ?: "DailyNet",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                        containerColor = fieldColor,
+                        scrolledContainerColor = fieldColor,
+                        titleContentColor = DnTheme.net.onField
                     ),
                     actions = {
                         // 1. 프로필 아이콘 (사용자 아바타)
@@ -400,31 +422,15 @@ fun MainScreen(
                     }
                 )
             },
-            floatingActionButton = {
-                // 행동 버튼은 화면에서 유일하게 코랄을 쓴다. 다른 어디에도 같은 색이 없어야 눈에 띈다
-                // 그 위에는 AI 버튼을 쌓는다 — 두 버튼이 겹치지 않고, 자리 계산도 필요 없다
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            // 떠 있는 버튼은 목록 숫자를 가렸다. 아래에 고정한다
+            bottomBar = {
+                HomeBottomBar(onRecord = onNavigateToInput) {
                     AiAskFab(
                         mainViewModel = mainViewModel,
                         screenType = AiScreenTypes.DAILY_LIST,
                         screenTitle = stringResource(R.string.ai_screen_daily_list),
-                        contextData = remember(dailyRecords, passUsages) { AiAskContext.dailyList(dailyRecords, passUsages) }
-                    )
-                    ExtendedFloatingActionButton(
-                        onClick = onNavigateToInput,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.today_record),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        },
-                        shape = RoundedCornerShape(DnDimens.RadiusHero),
-                        containerColor = DnTheme.net.coral,
-                        contentColor = Color.White
+                        contextData = remember(dailyRecords, passUsages) { AiAskContext.dailyList(dailyRecords, passUsages) },
+                        inBar = true
                     )
                 }
             }
@@ -435,56 +441,26 @@ fun MainScreen(
                     .fillMaxSize()
                     .padding(padding),
                 state = mainViewModel.mainListState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 item {
-                    SummaryHeaderCard(
-                        totalCalories = totalCalories,
-                        latestDate = dailyRecords.firstOrNull()?.date
-                            ?: stringResource(R.string.no_records),
-                        records = dailyRecords,
-                        today = mainViewModel.todayDate
-                    )
+                    TodayScaleField(latest)
+                    if (dailyRecords.isNotEmpty()) TotalSentence(totalCalories, dailyRecords.size)
                     // 쓸 수 있는 운동 이용권이 있으면 남은 양을 한 줄로. 없으면 아무것도 안 그린다
                     PassSummaryRow(
                         usages = passUsages,
                         onClick = onNavigateToPasses,
-                        modifier = Modifier.padding(top = DnDimens.SpaceMd)
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(top = DnDimens.SpaceSm)
                     )
                     GoalSummaryRow(
                         goals = goals,
                         onClick = onNavigateToGoals,
-                        modifier = Modifier.padding(top = DnDimens.SpaceMd)
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(top = DnDimens.SpaceSm)
                     )
                     Spacer(modifier = Modifier.height(DnDimens.SpaceMd))
                 }
 
-                // 최근 추이 미니 바 차트
-                if (dailyRecords.isNotEmpty()) {
-                    item {
-                        RecentTrendChart(
-                            records = dailyRecords,
-                            calendarHolidays = calendarHolidays,
-                            onDayClick = onNavigateToDetail,
-                            scrollState = mainViewModel.trendChartState,
-                            monthsBack = mainViewModel.trendChartMonthsBack,
-                            // Room에는 서버에서 받아온 만큼만 쌓여 있다.
-                            // 아직 마지막 페이지가 아니면 더 과거가 서버에 남아 있다는 뜻.
-                            // (isPagingLoading을 이 화면이 이미 구독하고 있어 로딩이 끝나면 여기도 다시 계산된다)
-                            canFetchOlder = !mainViewModel.isLastPageReached,
-                            onLoadOlder = mainViewModel::expandTrendChart,
-                            today = mainViewModel.todayDate
-                        )
-                        Spacer(modifier = Modifier.height(DnDimens.SpaceMd))
-                    }
-                }
-
                 item {
-                    Text(
-                        text = stringResource(R.string.record_list_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 10.dp, start = 4.dp)
-                    )
                     // 표시 기간이 켜져 있으면 어디부터 어디까지 보고 있는지 제목 밑에 적는다.
                     // 이게 없으면 기록이 사라진 줄 알고 당황한다.
                     if (dateRange.active) {
@@ -496,9 +472,10 @@ fun MainScreen(
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp)
                         )
                     }
+                    if (dailyRecords.isNotEmpty()) LedgerAxisLabels()
                 }
 
                 itemsIndexed(
@@ -606,14 +583,11 @@ fun MainScreen(
                         )
                     }
 
-                    // 구분선 바로 아래 첫 줄에는 위 선을 긋지 않는다 (구분선과 겹쳐 두 줄이 된다).
-                    // 설정에서 끈 구분선은 없는 것이므로 그 자리엔 선을 긋는다.
-                    val underDivider = (showWeek && isWeekHead) || (showMonth && isMonthHead) || (showYear && isYearHead)
                     DailyRecordHistoryItem(
                         item = item,
-                        showTopLine = !underDivider,
+                        barScale = barScale,
                         // 날짜 글씨: 일요일·법정 공휴일 빨강 / 토요일 파랑 / 평일 기본색
-                        // (왼쪽 막대·오른쪽 숫자는 칼로리 적자·흑자 색 그대로)
+                        // (막대 색은 더 썼는지 더 먹었는지를 뜻한다)
                         dayColor = weekdayColor(item.date, calendarHolidays, DnTheme.net),
                         onClick = { onNavigateToDetail(item.date) },
                         onLongClick = { selectedDateToDelete = item.date }
@@ -631,10 +605,6 @@ fun MainScreen(
                             CircularProgressIndicator(modifier = Modifier.size(32.dp))
                         }
                     }
-                }
-                item {
-                    // AI 버튼(60) + '+' 버튼(56) + 사이 여백이 마지막 기록을 가리지 않게 띄운다
-                    Spacer(modifier = Modifier.height(148.dp))
                 }
             }
 
@@ -911,6 +881,7 @@ private fun SectionDivider(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .padding(top = if (emphasized) 10.dp else 6.dp, bottom = 4.dp)
     ) {
         Row(
@@ -932,12 +903,10 @@ private fun SectionDivider(
                 color = titleColor,
                 modifier = Modifier.weight(1f)
             )
-            KcalValue(
-                value = calories,
-                style = if (emphasized) MaterialTheme.typography.titleSmall
-                else MaterialTheme.typography.labelMedium,
-                withUnit = emphasized,
-                unitStyle = MaterialTheme.typography.labelMedium
+            NetValue(
+                net = calories,
+                size = if (emphasized) 19.sp else 16.sp,
+                color = titleColor
             )
 
             if (onToggle != null) {
@@ -1140,470 +1109,238 @@ fun ProfileEditDialog(
     }
 }
 
+/** "8월 3일 월요일" / "Monday, August 3". 순서와 조사는 기기 언어를 따른다 */
+internal fun fullDayText(dateString: String): String {
+    return try {
+        val locale = Locale.getDefault()
+        val date = SimpleDateFormat("yyyy-MM-dd", locale).parse(dateString) ?: return dateString
+        SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMMdEEEE"), locale).format(date)
+    } catch (e: Exception) {
+        dateString
+    }
+}
+
 /**
- * 맨 위 히어로 카드. 짙은 바탕(딥틸)에 누적 결산을 크게, 우측 상단에 최근 하루 배지, 아래 3지표.
- * 색은 기기 벽지와 무관하게 고정이다 (동적 색을 쓰지 않는다).
+ * 화면 맨 위 결과 면. 가장 최근 정산을 "333 kcal 더 썼어요"와 블록 저울로 보여준다.
+ * 바탕색이 결과를 말한다 — 더 쓴 날은 민트, 더 먹은 날은 코랄.
  */
 @Composable
-fun SummaryHeaderCard(
-    totalCalories: Int,
-    latestDate: String,
-    records: List<DailyRecordModel>,
-    today: String
-) {
-    // 7700kcal 기준 예상 체중 변동량 (적자면 감소)
-    val expectedWeightChange = -totalCalories / 7700f
-    val weightText = if (expectedWeightChange <= 0) {
-        String.format(Locale.getDefault(), "%.1f kg", expectedWeightChange)
-    } else {
-        String.format(Locale.getDefault(), "-%.1f kg", expectedWeightChange)
-    }
-    val recordDays = records.size
-    val avgNet = if (records.isNotEmpty()) records.sumOf { it.netCalories } / records.size else 0
-
+internal fun TodayScaleField(record: DailyRecordModel?) {
     val net = DnTheme.net
-    val onHero = net.onHero
-    val latest = records.firstOrNull()
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(DnDimens.RadiusHero),
-        colors = CardDefaults.cardColors(containerColor = net.heroBackground),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(net.field(record?.netCalories ?: 0)),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 22.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(R.string.total_calories_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = net.mint,
-                    modifier = Modifier.weight(1f)
-                )
-                latest?.let { r ->
-                    val label = when (r.date) {
-                        today -> stringResource(R.string.hero_badge_today, r.netCalories)
-                        shiftDate(today, -1) -> stringResource(R.string.hero_badge_yesterday, r.netCalories)
-                        else -> "${getDayLabelText(r.date)} ${String.format(Locale.getDefault(), "%,d", r.netCalories)}"
-                    }
-                    NetDeltaBadge(text = label, onHero = true)
-                }
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            KcalValue(
-                value = totalCalories,
-                style = MaterialTheme.typography.displaySmall.copy(fontSize = 40.sp, lineHeight = 46.sp),
-                color = onHero,
-                withUnit = true,
-                unitStyle = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+        if (record == null) {
             Text(
-                text = stringResource(R.string.last_updated, latestDate),
-                style = MaterialTheme.typography.labelMedium,
-                color = onHero.copy(alpha = 0.7f)
+                text = stringResource(R.string.home_empty),
+                style = MaterialTheme.typography.headlineMedium,
+                color = net.onField,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
             )
-
-            Spacer(modifier = Modifier.height(22.dp))
-            // 카드 하단에 3개 지표. 세로 구분선 없이 간격으로만 나눈다
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                StatCell(
-                    label = stringResource(R.string.stat_est_weight),
-                    value = weightText,
-                    labelColor = net.mint.copy(alpha = 0.8f),
-                    valueColor = onHero,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCell(
-                    label = stringResource(R.string.stat_record_days),
-                    value = stringResource(R.string.weight_stat_days_value, recordDays),
-                    labelColor = net.mint.copy(alpha = 0.8f),
-                    valueColor = onHero,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCell(
-                    label = stringResource(R.string.stat_avg_net),
-                    value = String.format(Locale.getDefault(), "%,d", avgNet),
-                    labelColor = net.mint.copy(alpha = 0.8f),
-                    valueColor = onHero,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        } else {
+            NetStatement(net = record.netCalories, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        }
+        val items = remember(record) { record?.let(::scaleItemsOf).orEmpty() }
+        // 집계값이 없는 옛 기록(b24 이전)은 올릴 것이 없다. 빈 저울을 그리면 0kcal로 읽힌다
+        if (record == null || items.isNotEmpty()) {
+            val frame = remember(items) { NetScaleStory(items).end() }
+            val label = stringResource(R.string.scale_in) + " ${frame.intake} kcal, " +
+                stringResource(R.string.scale_out) + " ${frame.burned} kcal"
+            NetScale(
+                frame = { frame },
+                onField = true,
+                // 태블릿·가로 화면에서 저울이 화면을 다 차지하지 않게 폭을 막는다
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { contentDescription = label }
+            )
+        } else {
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
-/** 상단바의 동그란 아이콘 버튼 (옅은 바탕) */
+/** 하단 고정 줄: "오늘의 정산"과 그 옆 버튼([side], AI) */
 @Composable
-private fun RoundIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    FilledTonalIconButton(
+internal fun HomeBottomBar(onRecord: () -> Unit, side: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = onRecord,
+            shape = RoundedCornerShape(DnDimens.RadiusTile),
+            modifier = Modifier.weight(1f).height(56.dp)
+        ) {
+            Text(text = stringResource(R.string.today_record), style = MaterialTheme.typography.titleMedium)
+        }
+        side()
+    }
+}
+
+/** 누적 결산 한 문장과 체중 환산 (7700kcal = 1kg) */
+@Composable
+internal fun TotalSentence(total: Int, days: Int) {
+    Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+        Text(
+            text = stringResource(
+                if (total <= 0) R.string.home_total_burned else R.string.home_total_eaten,
+                days, formatKcal(kotlin.math.abs(total))
+            ),
+            style = MaterialTheme.typography.titleMedium.tabular()
+        )
+        Text(
+            text = stringResource(
+                R.string.home_total_weight,
+                String.format(Locale.getDefault(), "%.1f", kotlin.math.abs(total) / 7700f)
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** 상단바의 아이콘 버튼. 결과 면 위라 바탕을 깔지 않는다 */
+@Composable
+internal fun RoundIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    IconButton(
         onClick = onClick,
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = DnTheme.net.onField),
         content = content
     )
 }
 
-/** "yyyy-MM-dd" 에서 days 만큼 더한 날짜. 파싱이 안 되면 그대로 돌려준다 */
-private fun shiftDate(date: String, days: Int): String {
-    return try {
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        val cal = Calendar.getInstance().apply { time = fmt.parse(date) ?: return date }
-        cal.add(Calendar.DAY_OF_MONTH, days)
-        fmt.format(cal.time)
-    } catch (e: Exception) {
-        date
-    }
-}
-
-/** 추이 차트 막대 영역 높이. 목표선·막대·툴팁이 이 안에서 같은 기준을 본다 */
-private val TREND_BAR_AREA = 110.dp
-/** 툴팁(숫자) 자리 높이 */
-private val TREND_TIP_AREA = 24.dp
-/** 날짜 라벨 자리 높이 */
-private val TREND_LABEL_AREA = 22.dp
-/** 하루 목표 순칼로리. 최근 추이의 목표선과 AI 질문의 사용자 정보(AiAskContext.profile)가 같은 값을 쓴다 */
+/** 하루 목표 순칼로리. AI 질문의 사용자 정보(AiAskContext.profile)가 쓴다 */
 const val DAILY_GOAL_KCAL = 500
 
-/**
- * 최근 순칼로리 미니 바 차트.
- *
- * 처음에는 이번 달만 보여주고, 왼쪽(과거)으로 끝까지 밀 때마다 한 달치씩 이어 붙인다.
- * 불러오는 단위가 "달"이라 어느 달이든 1일부터 말일까지 통째로 들어온다.
- *
- * 막대 위에 그날 순칼로리를 항상 적는다. 누르면 그날 정산이 열린다.
- * 달이 바뀌는 첫 칸은 요일 대신 "11월 1" 처럼 월을 적어 어느 달인지 보이게 한다.
- *
- * @param monthsBack 지금 몇 달 전까지 펼쳐져 있는지 (0이면 이번 달만)
- * @param canFetchOlder 로컬에 없더라도 서버에서 더 받아올 기록이 남아 있는지
- * @param onLoadOlder 한 달치를 더 붙여야 할 때 호출
- */
+/** 목록 막대에서 가운데 선의 자리. 더 쓴 날이 대부분이라 오른쪽을 넓게 둔다 */
+private const val LEDGER_AXIS = 0.24f
+private val LEDGER_DATE_WIDTH = 104.dp
+private val LEDGER_KCAL_WIDTH = 50.dp
+
+/** 막대 하나가 꽉 차는 kcal. 90퍼센타일이되 하루 목표보다 작지 않다 */
+internal fun ledgerScale(records: List<DailyRecordModel>): Int {
+    val sorted = records.map { kotlin.math.abs(it.netCalories) }.sorted()
+    if (sorted.isEmpty()) return DAILY_GOAL_KCAL
+    return sorted[(sorted.size * 9 / 10).coerceAtMost(sorted.lastIndex)].coerceAtLeast(DAILY_GOAL_KCAL)
+}
+
+/** 가운데 선 위의 "더 먹음 | 더 씀". 목록 맨 위에 한 번만 둔다 */
 @Composable
-fun RecentTrendChart(
-    records: List<DailyRecordModel>,
-    calendarHolidays: Set<String>,
-    onDayClick: (String) -> Unit,
-    scrollState: LazyListState,
-    monthsBack: Int,
-    canFetchOlder: Boolean,
-    onLoadOlder: () -> Unit,
-    today: String
-) {
-    val context = LocalContext.current
-    val prefs = remember {
-        context.getSharedPreferences(Constants.PREFS_NAME, android.content.Context.MODE_PRIVATE)
-    }
-    // 열림/닫힘 상태를 저장해 앱 재실행 시에도 유지
-    var expanded by remember { mutableStateOf(prefs.getBoolean(Constants.KEY_TREND_EXPANDED, true)) }
-
-    // 이번 달부터 monthsBack 달 전까지를 표시한다. (records는 최신순 DESC)
-    // 왼쪽 끝(과거)까지 밀면 아래 LaunchedEffect가 한 달치씩 더 붙여준다.
-    //
-    // 경계는 "그 달 1일"이라 어느 달을 불러오든 항상 1일부터 말일까지 통째로 들어온다.
-    // 날짜가 yyyy-MM-dd 고정폭이라 문자열 비교만으로 날짜 비교가 된다.
-    val oldestMonthStart = remember(monthsBack) {
-        val c = Calendar.getInstance()
-        c.add(Calendar.MONTH, -monthsBack)
-        String.format(
-            Locale.getDefault(), "%04d-%02d-01",
-            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1
-        )
-    }
-    val shown = remember(records, oldestMonthStart) {
-        records.filter { it.date >= oldestMonthStart }
-    }
-    // records가 DESC라 마지막이 가장 오래된 기록.
-    // 그보다 더 과거가 로컬에 남아 있거나, 서버에서 더 받아올 게 있으면 계속 펼칠 수 있다
-    val hasOlder = (records.lastOrNull()?.date ?: oldestMonthStart) < oldestMonthStart ||
-            canFetchOlder
-
-    // 이번 달 기록이 얼마 없으면(월초 등) 막대 몇 개만 덩그러니 남는다.
-    // 그럴 땐 기다리지 말고 7개가 찰 때까지 지난 달을 미리 붙인다.
-    LaunchedEffect(shown.size, hasOlder) {
-        if (shown.size < 7 && hasOlder) onLoadOlder()
-    }
-
-    // 왼쪽(과거) 끝 가까이 밀면 한 달치를 더 붙인다.
-    // reverseLayout이라 인덱스가 클수록 과거 → 마지막으로 보이는 항목이 화면 왼쪽 끝이다.
-    // 끝에 닿았다는 불린이 아니라 "몇 번째까지 보이는지"를 보는 이유는,
-    // 한 번 끝에 닿은 뒤 목록이 늘지 않으면 불린이 true에 머물러 다시 트리거되지 않기 때문이다.
-    val lastVisibleIndex by remember {
-        derivedStateOf { scrollState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-    }
-    LaunchedEffect(lastVisibleIndex, shown.size, hasOlder) {
-        if (lastVisibleIndex >= 0 && lastVisibleIndex >= shown.size - 3 && hasOlder) onLoadOlder()
-    }
-
-    // 이상치로 막대가 뭉개지지 않도록 90퍼센타일 기준으로 정규화.
-    // 목표선(-500)이 항상 영역 안에 들어오도록 최소값도 목표로 잡는다
-    val absList = shown.map { kotlin.math.abs(it.netCalories) }.sorted()
-    val maxAbs = (
-        if (absList.isEmpty()) 1
-        else absList[(absList.size * 9 / 10).coerceAtMost(absList.size - 1)]
-    ).coerceAtLeast(DAILY_GOAL_KCAL)
-
-    // 최근 7일 평균 (기록이 있는 날 기준)
-    val weekAvg = remember(records) {
-        val last7 = records.take(7)
-        if (last7.isEmpty()) 0 else last7.sumOf { it.netCalories } / last7.size
-    }
-
-    val net = DnTheme.net
-    val goalLineColor = MaterialTheme.colorScheme.outline
-    val monthLineColor = MaterialTheme.colorScheme.outlineVariant
-    val chartHeight = TREND_TIP_AREA + TREND_BAR_AREA + TREND_LABEL_AREA
-
-    DnCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
-        // 헤더: 클릭하면 열기/닫기 (상태는 저장됨)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(DnDimens.RadiusChip))
-                .clickable {
-                    expanded = !expanded
-                    prefs.edit { putBoolean(Constants.KEY_TREND_EXPANDED, expanded) }
-                }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.recent_trend),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = stringResource(R.string.trend_week_avg, weekAvg),
-                style = MaterialTheme.typography.labelLarge.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Icon(
-                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = stringResource(
-                    if (expanded) R.string.cd_collapse else R.string.cd_expand
-                ),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-
-        if (expanded) {
-            Spacer(modifier = Modifier.height(10.dp))
-            // 목표선 라벨. 선은 아래 Canvas 가 막대 뒤에 긋는다
-            Text(
-                text = stringResource(R.string.trend_goal, -DAILY_GOAL_KCAL),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-
-            val goalFrac = DAILY_GOAL_KCAL.toFloat() / maxAbs
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(chartHeight)
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    // 목표선: 막대 영역의 아래에서 goalFrac 만큼 올라온 자리
-                    val areaBottom = (TREND_TIP_AREA + TREND_BAR_AREA).toPx()
-                    val y = areaBottom - goalFrac * TREND_BAR_AREA.toPx()
-                    drawLine(
-                        color = goalLineColor.copy(alpha = 0.6f),
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-                    )
-                }
-
-                // 가로 스크롤: 최신이 오른쪽, 왼쪽으로 드래그하면 과거 날짜까지 확인 (보이는 막대만 렌더 → 가벼움)
-                LazyRow(
-                    modifier = Modifier.fillMaxSize(),
-                    state = scrollState,
-                    reverseLayout = true,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    itemsIndexed(shown, key = { _, r -> r.date }) { index, r ->
-                        // 달이 바뀌는 자리(그 달의 가장 이른 기록)에만 월 표기를 붙인다.
-                        // reverseLayout이라 index+1이 화면 왼쪽(더 과거)이다.
-                        val isMonthHead = index == shown.lastIndex ||
-                                shown[index + 1].date.take(7) != r.date.take(7)
-                        val frac = (kotlin.math.abs(r.netCalories).toFloat() / maxAbs).coerceAtMost(1f)
-                        val barHeight = (TREND_BAR_AREA * frac).coerceAtLeast(10.dp)
-                        val barColor = net.of(r.netCalories)
-                        val isToday = r.date == today
-                        val dayColor = weekdayColor(r.date, calendarHolidays, net)
-
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            // 달이 바뀌는 지점: 세로선 (왼쪽, 즉 과거 쪽 경계). 가장 오래된 달에는 긋지 않는다
-                            if (isMonthHead && index != shown.lastIndex) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .height(chartHeight)
-                                        .background(monthLineColor)
-                                )
-                                Spacer(modifier = Modifier.width(2.dp))
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .width(40.dp)
-                                    .clip(RoundedCornerShape(DnDimens.RadiusChip))
-                                    .clickable { onDayClick(r.date) },
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Bottom
-                            ) {
-                                // 막대 위 숫자. 칸(40dp)보다 길어도 잘리지 않게 unbounded 로 그린다.
-                                // (처음엔 고른 날에만 말풍선으로 띄웠는데 칸 폭에 잘려 "-1,677" 이 안 보였다)
-                                Box(
-                                    modifier = Modifier.height(TREND_TIP_AREA),
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    Text(
-                                        text = String.format(Locale.getDefault(), "%,d", r.netCalories),
-                                        style = MaterialTheme.typography.labelSmall.tabular(),
-                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                                        color = barColor,
-                                        maxLines = 1,
-                                        modifier = Modifier
-                                            .wrapContentWidth(unbounded = true)
-                                            .padding(bottom = 3.dp)
-                                    )
-                                }
-                                // 막대. 오늘은 민트 외곽선(바깥 캡슐)으로 표시
-                                Box(
-                                    modifier = Modifier.height(TREND_BAR_AREA),
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    if (isToday) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(16.dp)
-                                                .height(barHeight + 6.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(net.mint),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(10.dp)
-                                                    .height(barHeight)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(barColor)
-                                            )
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(10.dp)
-                                                .height(barHeight)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(barColor)
-                                        )
-                                    }
-                                }
-                                // "28 화" 한 줄. 일요일·공휴일/토요일은 색으로 구분
-                                Box(
-                                    modifier = Modifier.height(TREND_LABEL_AREA),
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    Text(
-                                        text = if (isMonthHead) {
-                                            getMonthText(r.date) + " " + r.date.takeLast(2).trimStart('0')
-                                        } else {
-                                            r.date.takeLast(2) + " " + getDayOfWeekText(r.date).trim('(', ')')
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (isToday || isMonthHead) FontWeight.Bold else FontWeight.Medium,
-                                        color = dayColor
-                                            ?: if (isToday) MaterialTheme.colorScheme.onSurface
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        modifier = Modifier.wrapContentWidth(unbounded = true)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+internal fun LedgerAxisLabels() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 14.dp)
+            .clearAndSetSemantics { }
+    ) {
+        // 왼쪽 말은 날짜 칸까지 넘어가도 된다
+        Row(modifier = Modifier.weight(1f)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val axis = LEDGER_DATE_WIDTH + (maxWidth - LEDGER_DATE_WIDTH - LEDGER_KCAL_WIDTH) * LEDGER_AXIS
+                val style = MaterialTheme.typography.labelSmall
+                val color = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                    stringResource(R.string.net_side_eaten), style = style, color = color,
+                    textAlign = TextAlign.End, modifier = Modifier.width(axis - 8.dp)
+                )
+                Text(
+                    stringResource(R.string.net_side_burned), style = style, color = color,
+                    modifier = Modifier.padding(start = axis + 8.dp)
+                )
             }
         }
     }
 }
 
 /**
- * 정산 기록 한 줄. 카드 대신 행이다 — 좌측 4dp 색 바(적자/흑자), 날짜, 운동 칩, 우측 kcal.
- * 행 사이는 1dp 선으로만 나눈다. 카드 안에 카드가 들어가던 "겹침"을 없애기 위함이다.
+ * 정산 기록 한 줄이자 막대 하나. 가운데 선 오른쪽은 더 쓴 날, 왼쪽은 더 먹은 날이다.
+ * 추이 차트와 목록이 같은 기록을 두 번 보여주던 것을 합쳤다.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DailyRecordHistoryItem(
     item: DailyRecordModel,
-    showTopLine: Boolean,
+    /** 막대가 꽉 차는 kcal ([ledgerScale]) */
+    barScale: Int,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     /** 날짜 글씨 색. 일요일·법정 공휴일=빨강, 토요일=파랑, 평일=null(기본 글색) */
     dayColor: Color? = null
 ) {
-    val dayOfWeekText = getDayOfWeekText(item.date)
     val net = DnTheme.net
-    val color = net.of(item.netCalories)
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (showTopLine) {
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(DnDimens.RadiusChip))
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 4.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(26.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(color)
-            )
-            Spacer(modifier = Modifier.width(14.dp))
+    val axisColor = MaterialTheme.colorScheme.onSurface
+    val barColor = net.area(item.netCalories)
+    val spoken = netFullText(item.netCalories)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 20.dp)
+            .height(44.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(modifier = Modifier.width(LEDGER_DATE_WIDTH)) {
             Text(
-                text = "${monthDayText(item.date)} $dayOfWeekText",
-                style = MaterialTheme.typography.titleMedium.tabular(),
+                text = monthDayText(item.date),
+                style = MaterialTheme.typography.titleLarge.number(),
                 color = dayColor ?: Color.Unspecified,
-                modifier = Modifier.weight(1f)
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = 40.dp).alignByBaseline()
+            )
+            Text(
+                text = getDayOfWeekText(item.date).trim('(', ')'),
+                style = MaterialTheme.typography.bodyMedium,
+                color = dayColor ?: Color.Unspecified,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline()
             )
             if (item.hasExercise) {
-                DnChip(text = stringResource(R.string.exercise_chip))
-                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.exercise_chip),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 5.dp).alignByBaseline()
+                )
             }
-            KcalValue(
-                value = item.netCalories,
-                style = MaterialTheme.typography.titleMedium,
-                color = color
-            )
         }
+        Canvas(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            val axis = size.width * LEDGER_AXIS
+            val burned = item.netCalories <= 0
+            val room = if (burned) size.width - axis - 8.dp.toPx() else axis
+            // 양쪽이 같은 배율이어야 길이를 견줄 수 있다. 왼쪽이 좁아 넘치는 날은 끝에서 멈춘다
+            val length = (kotlin.math.abs(item.netCalories).toFloat() / barScale * (size.width - axis - 8.dp.toPx()))
+                .coerceAtMost(room)
+            val inset = 11.dp.toPx()
+            drawRect(
+                color = barColor,
+                topLeft = Offset(if (burned) axis else axis - length, inset),
+                size = Size(length, size.height - inset * 2)
+            )
+            drawRect(axisColor, Offset(axis - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+        }
+        Text(
+            text = formatKcal(kotlin.math.abs(item.netCalories)),
+            style = MaterialTheme.typography.titleLarge.number(),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(LEDGER_KCAL_WIDTH).semantics { contentDescription = spoken }
+        )
     }
 }
 
-/** "8. 3" 식 월.일 표기. 목록에서 연도는 월 띠가 이미 말해주므로 뺀다 */
+/** "8.3" 식 월.일 표기. 목록에서 연도는 월 띠가 이미 말해주므로 뺀다 */
 private fun monthDayText(dateString: String): String {
     val parts = dateString.split("-")
     if (parts.size != 3) return dateString
     val m = parts[1].toIntOrNull() ?: return dateString
     val d = parts[2].toIntOrNull() ?: return dateString
-    return "$m. $d"
+    return "$m.$d"
 }

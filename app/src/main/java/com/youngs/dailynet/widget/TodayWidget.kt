@@ -137,7 +137,7 @@ class TodayWidget : GlanceAppWidget() {
             } else {
                 Text(
                     // 천 단위 구분이 없으면 -1240이 한 덩어리로 읽혀 자릿수를 놓친다
-                    text = String.format(Locale.getDefault(), "%,d", netCalories),
+                    text = String.format(Locale.getDefault(), "%,d", kotlin.math.abs(netCalories)),
                     style = TextStyle(
                         // 정산 화면과 같은 기준: 0 이하는 적자(초록), 초과는 흑자(빨강)
                         color = if (netCalories <= 0) DeficitColor else SurplusColor,
@@ -147,9 +147,14 @@ class TodayWidget : GlanceAppWidget() {
                     maxLines = 1
                 )
                 Text(
-                    // 단위는 한 칸에서도 남긴다. 숫자만 있으면 무슨 값인지 알 수 없다.
+                    // 부호를 뺐으므로 어느 쪽인지는 한 칸에서도 말로 남긴다
                     text = context.getString(
-                        if (compact) R.string.widget_kcal_short else R.string.widget_kcal_today
+                        when {
+                            compact && netCalories <= 0 -> R.string.net_side_burned
+                            compact -> R.string.net_side_eaten
+                            netCalories <= 0 -> R.string.net_words_burned
+                            else -> R.string.net_words_eaten
+                        }
                     ),
                     style = TextStyle(color = SubTextColor, fontSize = if (compact) 10.sp else 11.sp),
                     maxLines = 1

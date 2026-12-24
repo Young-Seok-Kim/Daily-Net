@@ -1,6 +1,7 @@
 package com.youngs.dailynet.ui.view
 
 import com.youngs.dailynet.data.model.AnalysisDetail
+import com.youngs.dailynet.data.model.DailyRecordModel
 import com.youngs.dailynet.util.ScaleEmoji
 import kotlin.math.cos
 import kotlin.math.exp
@@ -34,6 +35,23 @@ fun scaleItemsOf(detail: AnalysisDetail): List<ScaleItem> {
         ScaleItem(ScaleKind.BMR, detail.bmr),
         ScaleItem(ScaleKind.STEPS, steps.sumOf { it.kcal }),
         ScaleItem(ScaleKind.WORKOUT, workouts.sumOf { it.kcal }, ScaleEmoji.of(workouts, ScaleEmoji::sport))
+    ).filter { it.kcal > 0 }
+}
+
+/**
+ * 기록 한 건을 저울에 올린다. 항목별 결과가 없는 예전 기록은 저장된 집계값으로 올리고,
+ * 집계값도 없으면(b24 이전) 빈 목록이다.
+ */
+fun scaleItemsOf(record: DailyRecordModel): List<ScaleItem> {
+    record.analysisDetail?.takeIf { it.isRenderable }?.let { return scaleItemsOf(it) }
+    if (!record.hasNutritionData) return emptyList()
+    return listOf(
+        ScaleItem(ScaleKind.BREAKFAST, record.breakfastKcal),
+        ScaleItem(ScaleKind.LUNCH, record.lunchKcal),
+        ScaleItem(ScaleKind.DINNER, record.dinnerKcal),
+        ScaleItem(ScaleKind.SNACK, record.snackKcal),
+        ScaleItem(ScaleKind.BMR, record.bmr),
+        ScaleItem(ScaleKind.WORKOUT, record.exerciseKcal)
     ).filter { it.kcal > 0 }
 }
 

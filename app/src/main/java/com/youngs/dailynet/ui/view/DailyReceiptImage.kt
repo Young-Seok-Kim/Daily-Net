@@ -251,16 +251,23 @@ private class ReceiptPainter(
             it.translate((RECEIPT_WIDTH - SCALE_WIDTH) / 2f, y)
             NetScaleArt(
                 ScalePalette(
-                    metal = OutlineLight.toArgb(),
-                    pan = outlineVariant,
-                    line = OutlineLight.toArgb(),
+                    beam = ink,
                     text = ink,
-                    subText = subInk,
-                    mint = Mint.toArgb(),
-                    coral = Coral.toArgb(),
-                    dark = ink
+                    eat = Mint.toArgb(),
+                    onEat = ink,
+                    burn = ink,
+                    onBurn = android.graphics.Color.WHITE
                 ),
-                labels.scaleIn, labels.scaleOut
+                labels.scaleIn, labels.scaleOut,
+                mapOf(
+                    ScaleKind.BREAKFAST to labels.breakfast,
+                    ScaleKind.LUNCH to labels.lunch,
+                    ScaleKind.DINNER to labels.dinner,
+                    ScaleKind.SNACK to labels.snack,
+                    ScaleKind.BMR to labels.bmr,
+                    ScaleKind.STEPS to labels.steps,
+                    ScaleKind.WORKOUT to labels.exercise
+                )
             ).draw(it, SCALE_WIDTH, frame)
             it.restore()
         }

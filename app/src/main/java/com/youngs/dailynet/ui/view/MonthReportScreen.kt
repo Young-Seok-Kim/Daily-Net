@@ -1,5 +1,14 @@
 package com.youngs.dailynet.ui.view
 
+import kotlin.math.sqrt
+import java.time.format.TextStyle
+import java.time.LocalDate
+import java.time.DayOfWeek
+import com.youngs.dailynet.ui.theme.number
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,7 +59,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * 일별 차트 치수. 눈금 숫자를 막대와 같은 높이에 맞춰야 해서
+ * 체중 차트 치수. 눈금 숫자를 막대와 같은 높이에 맞춰야 해서
  * 캔버스와 라벨이 같은 값을 봐야 한다. 한쪽만 고치면 숫자가 선에서 어긋난다.
  */
 private val CHART_HEIGHT = 160.dp
@@ -131,6 +140,12 @@ fun MonthReportScreen(
         val canGoPrev = pagerState.currentPage > 0
         val canGoNext = pagerState.currentPage < months.lastIndex
 
+        // 보이는 달의 결과 색이 상단 바까지 이어진다. 기록이 없는 달은 결과가 없으니 배경색 그대로
+        val shownNet = remember(allRecords, currentMonth) {
+            allRecords.filter { it.date.take(7) == currentMonth }.takeIf { it.isNotEmpty() }?.sumOf { it.netCalories }
+        }
+        val barColor = shownNet?.let { DnTheme.net.field(it) } ?: MaterialTheme.colorScheme.background
+
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
@@ -142,7 +157,10 @@ fun MonthReportScreen(
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
+                        containerColor = barColor,
+                        titleContentColor = DnTheme.net.onField,
+                        navigationIconContentColor = DnTheme.net.onField,
+                        actionIconContentColor = DnTheme.net.onField
                     ),
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -286,11 +304,6 @@ private fun MonthReportPage(
         buildPeriodSummary(records, fallbackWeight)
     }
 
-    // 한 번 누르면 선택(위에 정보 표시), 같은 날을 한 번 더 누르면 그날 정산으로 이동.
-    // 하루 칸이 10dp 남짓이라 바로 이동시키면 옆 날짜를 잘못 열기 쉽다.
-    // 몸무게 추이 화면과 같은 방식이라 사용자에게도 낯설지 않다.
-    var selectedDate by remember { mutableStateOf<String?>(null) }
-
     if (records.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -318,39 +331,33 @@ private fun MonthReportPage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Spacer(modifier = Modifier.height(4.dp))
-
-        MonthHeadlineCard(summary)
-
-        // 목록의 월 패널과 같은 평가(같은 저장 키)다. 여기서 받으면 목록에서도 바로 보인다.
-        PeriodEvaluationSection(
-            mainViewModel = mainViewModel,
-            kind = PeriodKind.MONTH,
-            label = yearMonth,
-            title = monthTitleOf(yearMonth),
-            records = records
+        MonthHeadlineCard(
+            summary = summary, surplusDays = records.count { it.netCalories > 0 }, fullBleed = true
         )
 
-        DailyNetChartCard(
-            yearMonth = yearMonth,
-            records = records,
-            selectedDate = selectedDate,
-            onDayClick = { date ->
-                if (selectedDate == date) onNavigateToDetail(date) else selectedDate = date
-            }
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            MonthCalendar(yearMonth = yearMonth, records = records, onDayClick = onNavigateToDetail)
 
-        WeeklyCompareCard(records)
+            // 목록의 월 패널과 같은 평가(같은 저장 키)다. 여기서 받으면 목록에서도 바로 보인다.
+            PeriodEvaluationSection(
+                mainViewModel = mainViewModel,
+                kind = PeriodKind.MONTH,
+                label = yearMonth,
+                title = monthTitleOf(yearMonth),
+                records = records
+            )
 
-        MonthWeightCard(records)
+            MonthWeightCard(records)
 
-        HighlightCard(records = records, summary = summary, onOpenDay = onNavigateToDetail)
+            HighlightCard(records = records, summary = summary, onOpenDay = onNavigateToDetail)
 
-        // 아래 AI 버튼이 마지막 카드를 가리지 않게
-        Spacer(modifier = Modifier.height(88.dp))
+            // 아래 AI 버튼이 마지막 카드를 가리지 않게
+            Spacer(modifier = Modifier.height(88.dp))
+        }
     }
 }
 
@@ -358,287 +365,181 @@ private fun MonthReportPage(
 private fun monthTitleOf(yearMonth: String): String = getMonthHeaderText("$yearMonth-01")
 
 /**
- * 맨 위 큰 숫자 카드: 합계 / 체중 변화 / 기록·운동 일수·평균.
- * 주·연 정산 상세(PeriodReportScreen)도 같은 카드를 쓴다. 다른 건 합계 라벨뿐이다.
+ * 맨 위 결과 면: "7,675 kcal 더 썼어요"와 기록·운동·체중을 문장으로.
+ * 주·연 정산 상세(PeriodReportScreen)도 같은 면을 쓴다.
+ *
+ * @param fullBleed 화면 폭을 꽉 채울지. 아니면 모서리가 둥근 카드로 그린다
  */
 @Composable
-internal fun MonthHeadlineCard(
-    summary: PeriodSummary,
-    totalLabel: String = stringResource(R.string.month_summary_total)
-) {
+internal fun MonthHeadlineCard(summary: PeriodSummary, surplusDays: Int, fullBleed: Boolean = false) {
     val net = DnTheme.net
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(DnDimens.RadiusHero),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = if (fullBleed) RectangleShape else RoundedCornerShape(DnDimens.RadiusCard),
+        color = net.field(summary.netTotal),
+        contentColor = net.onField
     ) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = totalLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    KcalValue(
-                        value = summary.netTotal,
-                        style = MaterialTheme.typography.displaySmall,
-                        withUnit = true,
-                        unitStyle = MaterialTheme.typography.titleMedium
-                    )
-                }
-                summary.weightDiff?.let { diff ->
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = String.format(Locale.getDefault(), "%+.1f kg", diff),
-                            style = MaterialTheme.typography.titleLarge.tabular(),
-                            color = net.of(diff)
-                        )
-                        Text(
-                            text = stringResource(R.string.month_summary_weight),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                StatCell(
-                    label = stringResource(R.string.stat_record_days),
-                    value = stringResource(R.string.weight_stat_days_value, summary.recordDays),
-                    modifier = Modifier.weight(1f)
-                )
-                StatCell(
-                    label = stringResource(R.string.month_report_exercise_days),
-                    value = stringResource(R.string.weight_stat_days_value, summary.exerciseDays),
-                    modifier = Modifier.weight(1f)
-                )
-                StatCell(
-                    label = stringResource(R.string.stat_avg_net),
-                    value = String.format(Locale.getDefault(), "%,d", summary.netAverage),
-                    valueColor = net.of(summary.netAverage),
-                    modifier = Modifier.weight(1f)
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = if (fullBleed) 0.dp else 14.dp, bottom = 18.dp)) {
+            NetStatement(net = summary.netTotal)
+            Text(
+                text = stringResource(R.string.month_headline_days, summary.recordDays, summary.exerciseDays),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (surplusDays > 0) {
+                Text(
+                    text = stringResource(R.string.month_headline_surplus, surplusDays),
+                    style = MaterialTheme.typography.bodyLarge
                 )
             }
+            Text(
+                text = stringResource(R.string.week_summary_net_avg, netFullText(summary.netAverage)),
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
     }
 }
 
+/** "1.0 kg 줄었어요" */
+@Composable
+internal fun weightDiffText(diff: Float): String = stringResource(
+    if (diff <= 0f) R.string.weight_down else R.string.weight_up,
+    String.format(Locale.getDefault(), "%.1f", abs(diff))
+)
+
+/** 도형이 가장 클 때의 지름. 그 달에서 차이가 가장 큰 날이 이 크기다 */
+private val CALENDAR_DOT = 36.dp
+
 /**
- * 1일부터 말일까지 자리를 고정한 일별 막대.
+ * 달력이 곧 차트다. 도형의 넓이가 그날 순칼로리 차이에 비례한다.
+ * 더 쓴 날은 민트 원, 더 먹은 날은 코랄 네모라 색을 못 가려도 읽힌다.
  *
- * 메인 화면의 추이 차트는 "기록이 있는 날만 이어 붙인 흐름"이라 빠진 날이 보이지 않는다.
- * 여기서는 날짜마다 자리를 미리 잡아두기 때문에 **기록하지 않은 날이 빈칸으로 남는다.**
- * 그게 이 화면에서 가장 보고 싶은 것이라 가로 스크롤 없이 한 화면에 다 넣었다.
- *
- * 0을 기준선으로 두고 적자는 아래, 흑자는 위로 그린다.
- * 30개 막대에 숫자를 다 적을 수는 없어서, 위아래 방향이 곧 그 달의 균형을 읽는 수단이 된다.
+ * 날짜마다 자리가 있어서 기록하지 않은 날은 짧은 선으로 남는다. 줄 끝은 그 주의 합계이고,
+ * **이 달에 속한 날만** 더한다. 그래야 주 합계가 월 합계와 맞아떨어진다.
  */
 @Composable
-private fun DailyNetChartCard(
+internal fun MonthCalendar(
     yearMonth: String,
     records: List<DailyRecordModel>,
-    selectedDate: String?,
     onDayClick: (String) -> Unit
 ) {
-    // 이번 달이면 오늘까지만 그린다.
-    // 아직 오지 않은 날까지 빈칸으로 두면 "기록을 빠뜨린 날"처럼 보인다.
-    val days = remember(yearMonth, records) { daysToDraw(yearMonth) }
     val byDay = remember(records) { records.associateBy { it.date } }
-
-    // 눈금 기준값.
-    // 이상치 하나가 나머지를 다 눕히지 않도록 90퍼센타일을 잡고(메인 차트와 같은 규칙),
-    // 거기서 딱 떨어지는 수로 올린다. 눈금에 "1,000" 대신 "1,137"이 적히면 읽을 수가 없다.
-    val axisMax = remember(records) {
-        val sorted = records.map { kotlin.math.abs(it.netCalories) }.sorted()
-        val p90 = if (sorted.isEmpty()) 0
-        else sorted[(sorted.size * 9 / 10).coerceAtMost(sorted.size - 1)]
-        niceCeil(p90)
-    }
-
+    val days = remember(yearMonth, records) { daysToDraw(yearMonth) }
+    val weeks = remember(days) { calendarWeeks(days) }
+    val largest = remember(records) { records.maxOf { abs(it.netCalories) }.coerceAtLeast(1) }
     val net = DnTheme.net
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val zeroColor = MaterialTheme.colorScheme.onSurface
-    val emptyColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-    val highlight = MaterialTheme.colorScheme.primary
-    val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val emptyColor = MaterialTheme.colorScheme.outlineVariant
+    val subColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val locale = Locale.getDefault()
 
-    val deficitDays = records.count { it.netCalories <= 0 }
-    val surplusDays = records.size - deficitDays
-
-    DnCard {
-        SectionHeader(title = stringResource(R.string.month_report_daily_title)) {
-            Text(
-                text = stringResource(R.string.month_report_balance_days, deficitDays, surplusDays),
-                style = MaterialTheme.typography.labelLarge.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 선택한 날 툴팁. 아무것도 안 골랐을 때도 높이가 변하지 않도록 안내 문구로 자리를 채운다.
-        SelectedDayBar(record = selectedDate?.let { byDay[it] }, selectedDate = selectedDate)
-
-        Spacer(modifier = Modifier.height(10.dp))
-
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            // 왼쪽 눈금 숫자. 캔버스가 선을 그리는 높이와 같은 dp를 써서 맞춘다.
-            Box(
-                modifier = Modifier
-                    .width(AXIS_LABEL_WIDTH)
-                    .height(CHART_HEIGHT)
-            ) {
-                AxisLabel(
-                    text = String.format(Locale.getDefault(), "%,+d", axisMax),
-                    y = CHART_OVERSHOOT,
-                    color = axisTextColor
-                )
-                AxisLabel(text = "0", y = CHART_HEIGHT / 2, color = axisTextColor)
-                AxisLabel(
-                    text = String.format(Locale.getDefault(), "%,d", -axisMax),
-                    y = CHART_HEIGHT - CHART_OVERSHOOT,
-                    color = axisTextColor
+            DayOfWeek.entries.forEach {
+                Text(
+                    text = it.getDisplayName(TextStyle.SHORT, locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = subColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
                 )
             }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(CHART_HEIGHT)
-            ) {
-                // 눈금선은 막대 뒤에 한 번만 그린다. 날짜 칸마다 그리면 선이 끊겨 보인다.
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val zeroY = size.height / 2f
-                    val half = zeroY - CHART_OVERSHOOT.toPx()
-                    listOf(zeroY - half, zeroY + half).forEach { y ->
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
-                        )
+            Text(
+                text = stringResource(R.string.month_calendar_week),
+                style = MaterialTheme.typography.labelSmall,
+                color = subColor,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.width(56.dp)
+            )
+        }
+        weeks.forEach { week ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                week.forEach { date ->
+                    if (date == null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        return@forEach
                     }
-                    // 0선은 기준이라 굵고 또렷하게
-                    drawLine(
-                        color = zeroColor,
-                        start = Offset(0f, zeroY),
-                        end = Offset(size.width, zeroY),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-
-                Row(modifier = Modifier.fillMaxSize()) {
-                    days.forEachIndexed { i, date ->
-                        val r = byDay[date]
-                        val isSelected = date == selectedDate
-                        // 주가 시작하는 날(월요일) 앞에 틈을 둬 주 단위가 읽히게 한다
-                        if (i > 0 && isMonday(date)) Spacer(modifier = Modifier.width(5.dp))
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(
-                                    if (isSelected) highlight.copy(alpha = 0.12f)
-                                    else Color.Transparent
+                    val record = byDay[date]
+                    val spoken = getDayLabelText(date) + ", " +
+                        (record?.let { netFullText(it.netCalories) } ?: stringResource(R.string.month_report_no_record))
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(DnDimens.RadiusChip))
+                            .clickable(enabled = record != null) { onDayClick(date) }
+                            .clearAndSetSemantics { contentDescription = spoken }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Canvas(modifier = Modifier.size(CALENDAR_DOT)) {
+                            if (record == null) {
+                                drawLine(
+                                    emptyColor, Offset(size.width / 2 - 5.dp.toPx(), size.height / 2),
+                                    Offset(size.width / 2 + 5.dp.toPx(), size.height / 2), 2.dp.toPx()
                                 )
-                                .clickable { onDayClick(date) }
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val w = size.width
-                                val zeroY = size.height / 2f
-                                val half = zeroY - CHART_OVERSHOOT.toPx()
-                                val barW = (w * 0.7f).coerceAtMost(6.dp.toPx())
-                                val left = (w - barW) / 2f
-
-                                if (r == null) {
-                                    // 기록이 없는 날: 기준선 위 옅은 점만 남겨 "빈 자리"임을 보인다
-                                    drawCircle(
-                                        color = emptyColor,
-                                        radius = 1.5.dp.toPx(),
-                                        center = Offset(w / 2f, zeroY)
-                                    )
-                                    return@Canvas
-                                }
-
-                                val netValue = r.netCalories
-                                // 눈금을 넘는 날은 선 위로 넘치되 카드 밖으로는 나가지 않게 막는다
-                                val barH = (kotlin.math.abs(netValue).toFloat() / axisMax * half)
-                                    .coerceIn(3.dp.toPx(), zeroY)
-                                // 적자(음수)는 아래로, 흑자(양수)는 위로
-                                val top = if (netValue <= 0) zeroY else zeroY - barH
+                                return@Canvas
+                            }
+                            val value = record.netCalories
+                            // 넓이가 비례해야 하므로 지름은 제곱근. 0에 가까운 날도 점으로는 보이게 한다
+                            val side = (size.width * sqrt(abs(value).toFloat() / largest)).coerceAtLeast(5.dp.toPx())
+                            if (value <= 0) {
+                                drawCircle(net.area(value), side / 2)
+                            } else {
+                                // 같은 kcal이면 원과 네모의 넓이가 같게 한다
+                                val edge = side * CIRCLE_TO_SQUARE
                                 drawRoundRect(
-                                    color = net.of(netValue),
-                                    topLeft = Offset(left, top),
-                                    size = androidx.compose.ui.geometry.Size(barW, barH),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+                                    net.area(value), Offset((size.width - edge) / 2, (size.height - edge) / 2),
+                                    Size(edge, edge), CornerRadius(3.dp.toPx())
                                 )
                             }
+                        }
+                        Text(
+                            text = date.takeLast(2).trimStart('0'),
+                            style = MaterialTheme.typography.labelLarge.number(),
+                            maxLines = 1
+                        )
+                    }
+                }
+                val total = week.sumOf { d -> d?.let { byDay[it]?.netCalories } ?: 0 }
+                val spokenTotal = stringResource(R.string.month_calendar_week) + " " + netFullText(total)
+                Column(
+                    modifier = Modifier.width(56.dp).clearAndSetSemantics { contentDescription = spokenTotal },
+                    horizontalAlignment = Alignment.End
+                ) {
+                    if (week.any { it != null && it in byDay }) {
+                        Text(
+                            text = formatKcal(abs(total)),
+                            style = MaterialTheme.typography.titleMedium.number(),
+                            maxLines = 1
+                        )
+                        // 대부분 더 쓴 주라 말은 반대일 때만 붙인다
+                        if (total > 0) {
+                            Text(
+                                text = netSideText(total),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = subColor,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
             }
         }
-
-        // 날짜 눈금. 하루 칸이 좁아 전부 적을 수 없어서 1일·5일 간격·말일만 적는다.
-        // 왼쪽 눈금 숫자 자리만큼 밀어야 막대와 세로줄이 맞는다.
-        val tickDays = remember(days) { tickDaysOf(days) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = AXIS_LABEL_WIDTH, top = 6.dp)
-        ) {
-            days.forEachIndexed { i, date ->
-                val day = date.takeLast(2).toIntOrNull() ?: 0
-                if (i > 0 && isMonday(date)) Spacer(modifier = Modifier.width(5.dp))
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    if (day in tickDays) {
-                        Text(
-                            text = "$day",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            // 한 칸이 8dp 남짓이라 두 자리 숫자가 잘린다.
-                            // unbounded로 칸 밖까지 그리게 해서 막대와의 정렬은 지키고 글자는 살린다.
-                            modifier = Modifier.wrapContentWidth(unbounded = true)
-                        )
-                    }
-                }
-            }
-        }
-
-        Text(
-            text = stringResource(R.string.month_report_daily_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp)
-        )
     }
 }
 
-/** "yyyy-MM-dd"가 월요일인지. 주 시작 틈을 둘 때 쓴다 */
-private fun isMonday(date: String): Boolean {
-    val parsed = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(date) ?: return false
-    val cal = Calendar.getInstance().apply { time = parsed }
-    return cal.get(Calendar.DAY_OF_WEEK) == Calendar.MONDAY
+/** 원과 넓이가 같은 정사각형의 한 변 = 지름 × √π/2 */
+private const val CIRCLE_TO_SQUARE = 0.886f
+
+/** 날짜들을 월요일에 시작하는 주로 나눈다. 앞뒤 빈칸은 null, 한 줄은 늘 일곱 칸이다 */
+internal fun calendarWeeks(days: List<String>): List<List<String?>> {
+    val first = days.firstOrNull() ?: return emptyList()
+    val blanks = LocalDate.parse(first).dayOfWeek.value - 1
+    return (List<String?>(blanks) { null } + days).chunked(7) { it + List(7 - it.size) { null } }
 }
 
 /**
  * 왼쪽 눈금 숫자 한 개. [y]는 눈금선이 그어진 높이 — 글자를 그 선 가운데에 맞춘다.
- *
- * 부호(+/−)까지 적어서 이 숫자만으로 위아래 방향이 읽힌다. 그래서 색 범례를 따로 두지 않는다.
  */
 @Composable
 private fun BoxScope.AxisLabel(text: String, y: Dp, color: Color) {
@@ -652,171 +553,6 @@ private fun BoxScope.AxisLabel(text: String, y: Dp, color: Color) {
             .offset(y = y - 8.dp)
             .padding(end = 4.dp)
     )
-}
-
-/**
- * x축에 숫자를 적을 날짜를 고른다. 1일, 5일 간격, 그리고 마지막 날.
- *
- * 마지막 날은 직전 눈금과 3일 이상 떨어져 있을 때만 적는다.
- * 31일 달이면 30과 31이 8dp 간격으로 나란히 붙어 글자가 겹친다.
- */
-private fun tickDaysOf(days: List<String>): Set<Int> {
-    val numbers = days.mapNotNull { it.takeLast(2).toIntOrNull() }
-    if (numbers.isEmpty()) return emptySet()
-
-    val ticks = numbers.filter { it == 1 || it % 5 == 0 }.toMutableSet()
-    val last = numbers.last()
-    if (ticks.none { last - it < 3 }) ticks.add(last)
-    return ticks
-}
-
-/**
- * 눈금에 적히기 좋은 수로 올린다. 1,137 → 1,500.
- * 사람이 한눈에 읽는 건 딱 떨어지는 수뿐이다.
- */
-private fun niceCeil(value: Int): Int {
-    if (value <= 0) return 500
-    intArrayOf(100, 200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000, 5000)
-        .forEach { if (value <= it) return it }
-    // 5,000을 넘는 값은 1,000 단위로만 올린다
-    return (value + 999) / 1000 * 1000
-}
-
-/**
- * 그날 정보 pill (짙은 바탕에 흰 글자). 고른 날에 기록이 없으면 "기록 없음"으로 알린다.
- * 아무것도 안 골랐을 때는 옅은 안내 pill 로 같은 높이를 차지한다.
- */
-@Composable
-private fun SelectedDayBar(record: DailyRecordModel?, selectedDate: String?) {
-    val net = DnTheme.net
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        if (selectedDate == null) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Text(
-                    text = stringResource(R.string.month_report_tap_day),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                )
-            }
-            return@Box
-        }
-
-        val dateText = "${getDayLabelText(selectedDate)} ${getDayOfWeekText(selectedDate)}".trim()
-        val body = when {
-            record == null -> "$dateText · ${stringResource(R.string.month_report_no_record)}"
-            record.hasExercise -> "$dateText · ${String.format(Locale.getDefault(), "%,d kcal", record.netCalories)} · ${stringResource(R.string.exercise_chip)}"
-            else -> "$dateText · ${String.format(Locale.getDefault(), "%,d kcal", record.netCalories)}"
-        }
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = net.heroBackground
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.labelLarge.tabular(),
-                    color = net.onHero,
-                    maxLines = 1
-                )
-                if (record != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.weight_trend_tap_again),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = net.onHero.copy(alpha = 0.6f),
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 그 달 안에서 주차끼리 비교.
- *
- * 주차를 나누는 기준은 목록의 주차 구분선과 같은 [getWeekIdentifier]를 쓴다.
- *
- * 다만 합계는 **이 달에 속한 날만** 더한다. 달을 넘나드는 주(예: 7/30~8/5)는
- * 목록의 주차 구분선이 보여주는 값보다 작게 나온다.
- * 여기는 월 정산이라 주차 합이 월 합계와 맞아떨어지는 쪽이 맞다.
- * 한 주를 통째로 보려면 목록의 그 주차 구분선을 펼치면 된다.
- */
-@Composable
-private fun WeeklyCompareCard(records: List<DailyRecordModel>) {
-    val net = DnTheme.net
-    // 주차 → (그 주의 이 달 안 첫날, 마지막 날, 순칼로리 합). 오래된 주가 위로 오도록 날짜순으로 세운다.
-    val weeks = remember(records) {
-        records.groupBy { getWeekIdentifier(it.date) }
-            .entries
-            .sortedBy { it.value.minOf { r -> r.date } }
-            .map { (_, rows) ->
-                val oldest = rows.minOf { it.date }
-                val newest = rows.maxOf { it.date }
-                Triple(oldest, newest, rows.sumOf { it.netCalories })
-            }
-    }
-    if (weeks.isEmpty()) return
-
-    val maxAbs = weeks.maxOf { kotlin.math.abs(it.third) }.coerceAtLeast(1)
-
-    DnCard {
-        SectionHeader(title = stringResource(R.string.month_report_weekly_title))
-        Spacer(modifier = Modifier.height(6.dp))
-        weeks.forEach { (from, to, netValue) ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // "7/1–7/7" 처럼 실제 기간. "7월 1주" 는 어느 날부터인지 알 수 없었다
-                Text(
-                    text = "${shortMonthDay(from)}–${shortMonthDay(to)}",
-                    style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.width(84.dp)
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(DnDimens.BarThick)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(kotlin.math.abs(netValue).toFloat() / maxAbs)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (netValue <= 0) net.mint else net.coral)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = String.format(Locale.getDefault(), "%,d", netValue),
-                    style = MaterialTheme.typography.titleSmall.tabular(),
-                    color = net.of(netValue),
-                    maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    modifier = Modifier.width(60.dp)
-                )
-            }
-        }
-    }
 }
 
 /** "7/1" 식 짧은 월/일 */
@@ -833,7 +569,7 @@ private fun shortMonthDay(date: String): String {
  * 그게 실제로 그 기간에 잰 적이 없다는 뜻이라 균등 간격으로 펴지 않는다.
  */
 @Composable
-private fun MonthWeightCard(records: List<DailyRecordModel>) {
+internal fun MonthWeightCard(records: List<DailyRecordModel>) {
     val net = DnTheme.net
     val points = remember(records) {
         records.filter { it.weight > 0f }.sortedBy { it.date }
@@ -844,9 +580,8 @@ private fun MonthWeightCard(records: List<DailyRecordModel>) {
         SectionHeader(title = stringResource(R.string.month_report_weight_title)) {
             diff?.let {
                 Text(
-                    text = String.format(Locale.getDefault(), "%+.1f kg", it),
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    color = net.of(it)
+                    text = weightDiffText(it),
+                    style = MaterialTheme.typography.bodyMedium.tabular()
                 )
             }
         }
@@ -873,7 +608,7 @@ private fun MonthWeightCard(records: List<DailyRecordModel>) {
         val lastDay = points.last().date.takeLast(2).toInt()
         val daySpan = (lastDay - firstDay).coerceAtLeast(1)
 
-        val lineColor = net.deficit
+        val lineColor = MaterialTheme.colorScheme.onSurface
         val dotFill = MaterialTheme.colorScheme.surface
         val gridColor = MaterialTheme.colorScheme.outlineVariant
         val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -889,8 +624,7 @@ private fun MonthWeightCard(records: List<DailyRecordModel>) {
         val bubbleFg = MaterialTheme.colorScheme.inverseOnSurface
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            // 왼쪽 눈금 숫자. 일별 차트와 같은 자리·같은 방식이라 두 그래프를 같은 눈으로 읽는다.
-            // 위·아래 선에 실제 최고·최저 체중이 걸린다
+            // 왼쪽 눈금 숫자. 위·아래 선에 실제 최고·최저 체중이 걸린다
             Box(
                 modifier = Modifier
                     .width(AXIS_LABEL_WIDTH)
@@ -1056,12 +790,11 @@ private fun dayX(day: Int, firstDay: Int, daySpan: Int, width: Float, inset: Flo
 
 /** 이 달의 기록: 가장 적자가 큰 날 / 운동한 날 수 / 가장 흑자가 큰 날 — KPI 타일 세 개 */
 @Composable
-private fun HighlightCard(
+internal fun HighlightCard(
     records: List<DailyRecordModel>,
     summary: PeriodSummary,
     onOpenDay: (String) -> Unit
 ) {
-    val net = DnTheme.net
     val best = remember(records) { records.minByOrNull { it.netCalories } }
     val worst = remember(records) { records.maxByOrNull { it.netCalories } }
 
@@ -1075,9 +808,9 @@ private fun HighlightCard(
             best?.let {
                 KpiTile(
                     label = stringResource(R.string.month_report_best),
-                    value = String.format(Locale.getDefault(), "%,d", it.netCalories),
-                    sub = "${getDayLabelText(it.date)} ${getDayOfWeekText(it.date)}".trim(),
-                    valueColor = net.of(it.netCalories),
+                    value = formatKcal(abs(it.netCalories)),
+                    sub = "${netSideText(it.netCalories)} ${shortMonthDay(it.date)}",
+                    valueColor = MaterialTheme.colorScheme.onSurface,
                     onClick = { onOpenDay(it.date) },
                     modifier = Modifier.weight(1f)
                 )
@@ -1094,9 +827,9 @@ private fun HighlightCard(
             if (worst != null && worst.date != best?.date) {
                 KpiTile(
                     label = stringResource(R.string.month_report_worst),
-                    value = String.format(Locale.getDefault(), "%,d", worst.netCalories),
-                    sub = "${getDayLabelText(worst.date)} ${getDayOfWeekText(worst.date)}".trim(),
-                    valueColor = net.of(worst.netCalories),
+                    value = formatKcal(abs(worst.netCalories)),
+                    sub = "${netSideText(worst.netCalories)} ${shortMonthDay(worst.date)}",
+                    valueColor = MaterialTheme.colorScheme.onSurface,
                     onClick = { onOpenDay(worst.date) },
                     modifier = Modifier.weight(1f)
                 )
@@ -1130,7 +863,7 @@ private fun KpiTile(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.tabular(),
+            style = MaterialTheme.typography.titleLarge.number(),
             color = valueColor,
             maxLines = 1
         )

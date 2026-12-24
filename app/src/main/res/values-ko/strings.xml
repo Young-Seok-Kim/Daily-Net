@@ -163,16 +163,12 @@
     <string name="profile_height">키</string>
     <string name="profile_start_weight">시작 몸무게</string>
     <string name="profile_current_weight">현재 체중 (%1$s)</string>
-    <string name="total_calories_title">누적 칼로리 결산</string>
-    <string name="last_updated">최근 업데이트 · %1$s</string>
-    <string name="stat_est_weight">예상 체중</string>
     <string name="stat_record_days">기록 일수</string>
     <string name="stat_avg_net">평균 순칼로리</string>
-    <string name="recent_trend">최근 추이</string>
 
     <!-- 주간 요약 (주차 구분선을 누르면 펼쳐짐) -->
     <string name="week_summary_days">기록 %1$d일 · 운동 %2$d일</string>
-    <string name="week_summary_net_avg">하루 평균 순칼로리 %1$d kcal</string>
+    <string name="week_summary_net_avg">하루 평균 %1$s</string>
     <string name="week_summary_macro_title">하루 평균 탄단지</string>
     <string name="week_summary_macro_basis">(%1$d일 기준)</string>
 
@@ -183,7 +179,6 @@
 
     <!-- 연간 요약 (연 구분선을 누르면 펼쳐짐) -->
     <string name="year_summary_total">연 합계</string>
-    <string name="week_summary_total">주 합계</string>
     <string name="period_report_empty">이 기간에는 정산 기록이 없습니다.</string>
 
     <!-- 주·월·연 AI 평가 -->
@@ -269,11 +264,7 @@
     <string name="settings_show_week_divider_subtitle">주차마다 주 정산 줄을 두고, 요약과 AI 평가를 펼쳐 봅니다</string>
 
     <!-- 월 정산 화면 -->
-    <string name="month_report_daily_title">일별 순칼로리</string>
-    <string name="month_report_daily_hint">막대를 누르면 위에 정보가 뜨고, 한 번 더 누르면 그날 정산이 열립니다.</string>
-    <string name="month_report_tap_day">막대를 눌러보세요</string>
     <string name="month_report_no_record">기록 없음</string>
-    <string name="month_report_weekly_title">주차별 비교</string>
     <string name="month_report_weight_title">체중 변화</string>
     <string name="month_report_weight_empty">체중이 적힌 날이 이틀 미만이라 곡선을 그릴 수 없습니다.</string>
     <string name="month_report_highlight_title">이 달의 기록</string>
@@ -346,7 +337,6 @@
     <!-- 정산 화면 -->
     <string name="weight_label">현재 체중 (kg)</string>
     <string name="weight_placeholder">예: 75.5</string>
-    <string name="net_calories_value">순칼로리 %1$d kcal</string>
     <string name="steps_label">걸음수 👣</string>
     <string name="steps_placeholder">자동으로 채워져요</string>
     <string name="steps_support_today">오늘 걸음 수가 자동 반영됩니다 · 안 보이면 새로고침을 눌러주세요</string>
@@ -427,9 +417,7 @@
     <!-- 홈 화면 위젯 -->
     <string name="widget_label">오늘의 순칼로리</string>
     <string name="widget_description">오늘의 순칼로리를 홈 화면에서 바로 보고, 눌러서 정산할 수 있습니다.</string>
-    <string name="widget_kcal_today">오늘 kcal</string>
     <!-- 1x1 크기에서 쓰는 짧은 단위. "오늘 kcal"은 한 칸에 들어가지 않는다. -->
-    <string name="widget_kcal_short">kcal</string>
     <string name="widget_not_recorded">정산하기</string>
     <string name="widget_not_recorded_hint">아직 정산 전이에요</string>
 
@@ -513,12 +501,7 @@
     <string name="calendar_sync_partial">운동 일정은 %1$d건 추가, %2$d건 갱신했지만 이용권 일정은 네트워크 문제로 넣지 못했습니다. 다시 시도해 주세요.</string>
 
     <!-- 리디자인(b53)에서 추가: 홈 히어로·추이·월 정산·AI 리포트 카드 -->
-    <string name="hero_badge_today">오늘 %1$d</string>
-    <string name="hero_badge_yesterday">어제 %1$d</string>
-    <string name="trend_week_avg">7일 평균 %1$d</string>
-    <string name="trend_goal">하루 목표 %1$d</string>
     <string name="exercise_chip">운동</string>
-    <string name="month_report_balance_days">적자 %1$d일 · 흑자 %2$d일</string>
     <string name="month_report_go_record">이번 달 기록하러 가기</string>
     <string name="month_report_of_days">기록 %1$d일 중</string>
     <string name="macro_carb_full">탄수화물</string>
@@ -742,4 +725,23 @@
     <string name="preview_similar_ask_note">AI 질문 1회를 써요</string>
     <string name="preview_ask_unknown">값을 알아내지 못했어요. 다르게 적어 보세요.</string>
     <string name="preview_mets_ai">AI가 정한 강도로 계산해요 (%1$s METs)</string>
+
+    <!-- 부호 대신 말로 적는 순칼로리와 블록 저울 -->
+    <string name="scale_steps">걸음</string>
+    <string name="scale_extra">추가</string>
+    <string name="net_words_burned">kcal 더 썼어요</string>
+    <string name="net_words_eaten">kcal 더 먹었어요</string>
+    <string name="net_side_burned">더 씀</string>
+    <string name="net_side_eaten">더 먹음</string>
+    <string name="home_total_burned">%1$d일 동안 %2$s kcal 더 썼어요.</string>
+    <string name="home_total_eaten">%1$d일 동안 %2$s kcal 더 먹었어요.</string>
+    <string name="home_total_weight">체중으로 치면 약 %1$s kg이에요.</string>
+    <string name="home_empty">아침부터 적어 보세요</string>
+    <string name="month_calendar_week">주 합계</string>
+    <string name="month_headline_days">%1$d일을 기록했고, %2$d일 운동했어요.</string>
+    <string name="month_headline_surplus">더 먹은 날은 %1$d일이에요.</string>
+    <string name="weight_down">%1$s kg 줄었어요</string>
+    <string name="weight_up">%1$s kg 늘었어요</string>
+    <string name="net_full_burned">%1$s kcal 더 썼어요</string>
+    <string name="net_full_eaten">%1$s kcal 더 먹었어요</string>
 </resources>

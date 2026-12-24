@@ -1,5 +1,6 @@
 package com.youngs.dailynet.ui.view
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -178,12 +179,12 @@ fun NetPreviewSheet(
         pinned = if (searching) null else ({
             NetScale(
                 frame = { ScaleFrame(items, items.map { 1f }, angle, result.intake, result.burned) },
-                modifier = Modifier.fillMaxWidth(0.68f).align(Alignment.CenterHorizontally)
+                modifier = Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally)
             )
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                KcalValue(
-                    value = result.net, style = MaterialTheme.typography.headlineMedium,
-                    withUnit = true, modifier = Modifier.weight(1f)
+                NetStatement(
+                    net = result.net, color = MaterialTheme.colorScheme.onSurface,
+                    numberSize = 38.sp, modifier = Modifier.weight(1f)
                 )
                 if (!extra.isEmpty) {
                     Text(

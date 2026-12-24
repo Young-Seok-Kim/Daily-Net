@@ -1,5 +1,13 @@
 package com.youngs.dailynet.ui.view
 
+import kotlin.math.abs
+import com.youngs.dailynet.ui.theme.number
+import com.youngs.dailynet.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,7 +104,7 @@ fun KcalValue(
     value: Int,
     style: TextStyle,
     modifier: Modifier = Modifier,
-    color: Color = DnTheme.net.of(value),
+    color: Color = MaterialTheme.colorScheme.onSurface,
     withUnit: Boolean = false,
     signed: Boolean = false,
     unitStyle: TextStyle = MaterialTheme.typography.labelLarge
@@ -121,33 +130,70 @@ fun KcalValue(
     }
 }
 
-/**
- * "어제 -420" 같은 증감 pill.
- * 짙은 바탕(히어로 카드) 위에서는 [onHero] 를 켜서 반투명 흰 바탕에 민트 글자로 그린다.
- */
+/** "더 씀" / "더 먹음". 부호 대신 순칼로리의 방향을 말로 적는다 */
 @Composable
-fun NetDeltaBadge(
-    text: String,
+fun netSideText(net: Int): String =
+    stringResource(if (net <= 0) R.string.net_side_burned else R.string.net_side_eaten)
+
+/** 화면 낭독용 한 문장. "333 kcal 더 썼어요" */
+@Composable
+fun netFullText(net: Int): String =
+    stringResource(if (net <= 0) R.string.net_full_burned else R.string.net_full_eaten, formatKcal(abs(net)))
+
+/**
+ * 결과 면의 큰 문장. "333 kcal 더 썼어요".
+ * 숫자가 길거나 글자를 크게 쓰는 기기에서는 말이 다음 줄로 내려간다.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NetStatement(
+    net: Int,
     modifier: Modifier = Modifier,
-    onHero: Boolean = false,
-    net: Int? = null
+    color: Color = DnTheme.net.onField,
+    numberSize: TextUnit = 64.sp
 ) {
-    val bg: Color
-    val fg: Color
-    if (onHero) {
-        bg = Color.White.copy(alpha = 0.12f)
-        fg = DnTheme.net.mint
-    } else {
-        bg = MaterialTheme.colorScheme.surfaceVariant
-        fg = net?.let { DnTheme.net.of(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Surface(shape = RoundedCornerShape(50), color = bg, modifier = modifier) {
+    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge.tabular(),
-            color = fg,
+            text = formatKcal(abs(net)),
+            style = TextStyle(fontSize = numberSize, lineHeight = numberSize * 1.08f).number(),
+            color = color,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            modifier = Modifier.alignByBaseline()
+        )
+        Text(
+            text = stringResource(if (net <= 0) R.string.net_words_burned else R.string.net_words_eaten),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline()
+        )
+    }
+}
+
+/** 목록·띠에 쓰는 짧은 표기. "1,378 더 씀" */
+@Composable
+fun NetValue(
+    net: Int,
+    modifier: Modifier = Modifier,
+    size: TextUnit = 19.sp,
+    color: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(modifier = modifier) {
+        Text(
+            text = formatKcal(abs(net)),
+            style = TextStyle(fontSize = size).number(),
+            color = color,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline()
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = netSideText(net),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline()
         )
     }
 }
@@ -207,32 +253,29 @@ fun MacroStackBar(
     }
 }
 
-/** "탄 15g" 칩 하나. 영양소 색의 옅은 바탕에 진한 글자 */
+/** [MacroStackBar] 아래 줄. 막대와 같은 색 점을 붙여 어느 칸이 무엇인지 바로 잇는다 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun MacroChip(label: String, grams: Float, container: Color, content: Color) {
-    Surface(shape = RoundedCornerShape(50), color = container) {
-        Text(
-            text = "$label ${formatGrams(grams)}g",
-            style = MaterialTheme.typography.labelLarge.tabular(),
-            color = content,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-        )
-    }
-}
-
-/** 탄·단·지 칩 세 개 한 줄 */
-@Composable
-fun MacroChipRow(
-    carbLabel: String, proteinLabel: String, fatLabel: String,
-    carb: Float, protein: Float, fat: Float,
-    modifier: Modifier = Modifier
-) {
+fun MacroLegend(carb: Float, protein: Float, fat: Float, modifier: Modifier = Modifier) {
     val net = DnTheme.net
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        MacroChip(carbLabel, carb, net.carbContainer, net.onCarbContainer)
-        MacroChip(proteinLabel, protein, net.proteinContainer, net.onProteinContainer)
-        MacroChip(fatLabel, fat, net.fatContainer, net.onFatContainer)
+    androidx.compose.foundation.layout.FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        listOf(
+            Triple(R.string.macro_carb_full, carb, net.carb),
+            Triple(R.string.macro_protein_full, protein, net.protein),
+            Triple(R.string.macro_fat_full, fat, net.fat)
+        ).forEach { (label, grams, color) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(color))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = "${stringResource(label)} ${formatGrams(grams)}g",
+                    style = MaterialTheme.typography.labelMedium.tabular()
+                )
+            }
+        }
     }
 }
 

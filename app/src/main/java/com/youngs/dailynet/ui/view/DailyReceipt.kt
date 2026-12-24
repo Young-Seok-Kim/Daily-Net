@@ -48,7 +48,9 @@ data class ReceiptLabels(
     /** 운동 시간 표기 단위 ("시간" / "h") */
     val hourUnit: String,
     /** 운동 시간 표기 단위 ("분" / "m") */
-    val minuteUnit: String
+    val minuteUnit: String,
+    /** 저울 블록에 적는 걸음 이름 */
+    val steps: String = ""
 )
 
 /**

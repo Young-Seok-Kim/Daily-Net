@@ -398,7 +398,6 @@ fun DailyRecordScreen(
     // 순칼로리는 지금까지 AI 레포트 '본문 글' 안에만 있어서 한눈에 안 들어왔다.
     // 숫자만 따로 뽑아 상단바와 결과 카드 맨 위에 크게 보여준다.
     val hasCalorieResult = uiState.finalized || uiState.analysisResult.isNotEmpty()
-    val calorieColor = DnTheme.net.of(uiState.netCalories)
 
     // ── 결산 영수증 공유 ──
     // 문구는 언어마다 달라서 화면에서 채워 넣는다. 숫자 매기기(DailyReceiptBuilder)와
@@ -428,7 +427,8 @@ fun DailyRecordScreen(
         macroProtein = stringResource(R.string.macro_protein_full),
         macroFat = stringResource(R.string.macro_fat_full),
         hourUnit = stringResource(R.string.unit_hour),
-        minuteUnit = stringResource(R.string.unit_minute)
+        minuteUnit = stringResource(R.string.unit_minute),
+        steps = stringResource(R.string.scale_steps)
     )
     val shareChooserTitle = stringResource(R.string.receipt_share)
     val shareFailedText = stringResource(R.string.receipt_share_failed)
@@ -625,12 +625,9 @@ fun DailyRecordScreen(
                             // 💡 스크롤 위치와 상관없이 그날의 순칼로리가 항상 보이도록 상단바에 함께 표시
                             if (hasCalorieResult) {
                                 Text(
-                                    text = stringResource(
-                                        R.string.net_calories_value,
-                                        uiState.netCalories
-                                    ),
+                                    text = netFullText(uiState.netCalories),
                                     style = MaterialTheme.typography.labelLarge.tabular(),
-                                    color = calorieColor
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

@@ -72,7 +72,6 @@ object Constants {
 
     // SharedPreferences
     const val PREFS_NAME = "user_prefs"
-    const val KEY_TREND_EXPANDED = "trend_expanded"
 
     /** 권장 업데이트 안내를 마지막으로 보여준 날짜(yyyy-MM-dd). 하루 한 번만 띄우기 위해 쓴다. */
     const val KEY_UPDATE_NOTICE_DATE = "update_notice_date"
