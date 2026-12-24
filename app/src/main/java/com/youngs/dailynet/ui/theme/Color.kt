@@ -47,7 +47,7 @@ val OnCoralContainerDark = Color(0xFFFFD9CF)
 val DeficitDark = Color(0xFF7BF0C8)
 val SurplusDark = Color(0xFFFF8A6B)
 
-// 탄·단·지 (라이트·다크 공통. 막대·칩 면적에만 쓴다)
+// 탄·단·지 (라이트·다크·공유 영수증 공통. 막대·점 면적에만 쓰고 글자에는 쓰지 않는다)
 val MacroCarb = Color(0xFFF2B544)
 val MacroProtein = Color(0xFF2E9E5B)
 val MacroFat = Color(0xFF5B93F0)
@@ -77,17 +77,26 @@ data class NetColors(
     val carb: Color,
     val protein: Color,
     val fat: Color,
-    /** 탄단지 칩 바탕 (글자는 각 영양소 색의 어두운 버전) */
-    val carbContainer: Color,
-    val proteinContainer: Color,
-    val fatContainer: Color,
-    val onCarbContainer: Color,
-    val onProteinContainer: Color,
-    val onFatContainer: Color
+    /** 결과를 말하는 넓은 면. 더 쓴 날은 민트, 더 먹은 날은 코랄 (다크는 눈부시지 않게 어둡게) */
+    val fieldDeficit: Color,
+    val fieldSurplus: Color,
+    /** 면 위의 글자·저울대 */
+    val onField: Color,
+    /** 저울 블록. 먹은 것 / 쓴 것 */
+    val blockEat: Color,
+    val onBlockEat: Color,
+    val blockBurn: Color,
+    val onBlockBurn: Color
 ) {
     /** 순칼로리 부호에 따른 글자색. 0은 적자 쪽으로 친다 (앱 전체 규칙) */
     fun of(net: Int): Color = if (net <= 0) deficit else surplus
     fun of(net: Float): Color = if (net <= 0f) deficit else surplus
+
+    /** 결과 면의 바탕색 */
+    fun field(net: Int): Color = if (net <= 0) fieldDeficit else fieldSurplus
+
+    /** 막대·달력 도형처럼 작은 면의 색 */
+    fun area(net: Int): Color = if (net <= 0) mint else CoralSoft
 }
 
 val LightNetColors = NetColors(
@@ -102,12 +111,13 @@ val LightNetColors = NetColors(
     carb = MacroCarb,
     protein = MacroProtein,
     fat = MacroFat,
-    carbContainer = Color(0xFFFFF1D6),
-    proteinContainer = Color(0xFFDDF3E4),
-    fatContainer = Color(0xFFE2ECFF),
-    onCarbContainer = Color(0xFF8A5A00),
-    onProteinContainer = Color(0xFF1C6B3C),
-    onFatContainer = Color(0xFF2A5BB8)
+    fieldDeficit = Mint,
+    fieldSurplus = CoralSoft,
+    onField = Ink,
+    blockEat = Color.White,
+    onBlockEat = Ink,
+    blockBurn = Ink,
+    onBlockBurn = Color.White
 )
 
 val DarkNetColors = NetColors(
@@ -122,12 +132,13 @@ val DarkNetColors = NetColors(
     carb = MacroCarb,
     protein = MacroProtein,
     fat = MacroFat,
-    carbContainer = Color(0xFF4A3A14),
-    proteinContainer = Color(0xFF1C4A32),
-    fatContainer = Color(0xFF233E6B),
-    onCarbContainer = Color(0xFFFFD98A),
-    onProteinContainer = Color(0xFFA8E8C0),
-    onFatContainer = Color(0xFFBBD0FF)
+    fieldDeficit = Color(0xFF17544B),
+    fieldSurplus = Color(0xFF62301F),
+    onField = OnSurfaceDark,
+    blockEat = OnSurfaceDark,
+    onBlockEat = Ink,
+    blockBurn = Mint,
+    onBlockBurn = Ink
 )
 
 val LocalNetColors = staticCompositionLocalOf { LightNetColors }

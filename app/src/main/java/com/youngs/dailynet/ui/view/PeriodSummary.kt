@@ -1,5 +1,6 @@
 package com.youngs.dailynet.ui.view
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -165,12 +166,7 @@ fun MonthSummaryPanel(
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column {
-                Text(
-                    text = String.format(Locale.getDefault(), "%,d kcal", summary.netTotal),
-                    style = MaterialTheme.typography.headlineSmall.tabular(),
-                    // 적자(음수)가 초록 계열 — 앱 전체 규칙과 동일
-                    color = DnTheme.net.of(summary.netTotal)
-                )
+                NetValue(net = summary.netTotal, size = 28.sp)
                 Text(
                     text = totalLabel,
                     style = MaterialTheme.typography.labelSmall,
@@ -185,8 +181,7 @@ fun MonthSummaryPanel(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = String.format(Locale.getDefault(), "%+.1f kg", diff),
-                        style = MaterialTheme.typography.titleMedium.tabular(),
-                        color = DnTheme.net.of(diff)
+                        style = MaterialTheme.typography.titleMedium.tabular()
                     )
                     Text(
                         text = stringResource(R.string.month_summary_weight),
@@ -209,11 +204,10 @@ fun MonthSummaryPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = stringResource(R.string.week_summary_net_avg, summary.netAverage),
+            text = stringResource(R.string.week_summary_net_avg, netFullText(summary.netAverage)),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 4.dp),
-            color = DnTheme.net.of(summary.netAverage)
+            modifier = Modifier.padding(top = 4.dp)
         )
 
         MacroSection(summary)
@@ -283,11 +277,9 @@ fun WeekSummaryPanel(
 
         Row(modifier = Modifier.padding(top = 4.dp)) {
             Text(
-                text = stringResource(R.string.week_summary_net_avg, summary.netAverage),
+                text = stringResource(R.string.week_summary_net_avg, netFullText(summary.netAverage)),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                // 적자(음수)가 초록 계열 — 앱 전체 규칙과 동일
-                color = DnTheme.net.of(summary.netAverage)
+                fontWeight = FontWeight.SemiBold
             )
         }
 

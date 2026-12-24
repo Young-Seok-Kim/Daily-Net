@@ -182,7 +182,7 @@ fun WeightTrendScreen(
  * 아직 아무것도 고르지 않았을 때도 높이가 변하지 않도록 안내 문구를 대신 띄운다.
  */
 @Composable
-private fun SelectedPointBar(record: DailyRecordModel?, onOpen: () -> Unit) {
+internal fun SelectedPointBar(record: DailyRecordModel?, onOpen: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -243,7 +243,7 @@ private fun EmptyWeightMessage() {
 
 /** 현재 몸무게 / 시작 대비 변화 / 최저·최고 요약 */
 @Composable
-private fun WeightSummaryCard(shown: List<DailyRecordModel>) {
+internal fun WeightSummaryCard(shown: List<DailyRecordModel>) {
     val latest = shown.first().weight
     val oldest = shown.last().weight
     val diff = latest - oldest
@@ -272,11 +272,9 @@ private fun WeightSummaryCard(shown: List<DailyRecordModel>) {
                 if (shown.size >= 2) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = String.format(Locale.getDefault(), "%+.1f kg", diff),
+                            text = weightDiffText(diff),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            // 감량(음수)이 적자색, 증량(양수)이 흑자색 — 칼로리 차트와 같은 규칙
-                            color = DnTheme.net.of(diff)
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = stringResource(
@@ -341,7 +339,7 @@ private fun WeightStat(label: String, value: String, modifier: Modifier) {
  * 이렇게 하면 항목 단위로 잘라 그려도 이어진 하나의 선처럼 보인다.
  */
 @Composable
-private fun WeightLineChart(
+internal fun WeightLineChart(
     shown: List<DailyRecordModel>,
     scrollState: LazyListState,
     focusDate: String,

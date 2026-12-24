@@ -106,13 +106,32 @@ fun AiAskFab(
      * 정산 화면이 "수정했는데 아직 분석/저장 안 함" 상태에서 안내 스낵바를 띄우는 데 쓴다 —
      * 버튼을 숨기면 어디 갔는지 모르니, 두고 눌렀을 때 이유를 말해 준다.
      */
-    onBlockedClick: (() -> Unit)? = null
+    onBlockedClick: (() -> Unit)? = null,
+    /** 떠 있는 원 대신 하단 줄에 들어가는 네모 버튼으로 그린다 */
+    inBar: Boolean = false
 ) {
     var showSheet by rememberSaveable { mutableStateOf(false) }
     val askLabel = stringResource(R.string.cd_ai_ask)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    Surface(
+    if (inBar) Surface(
+        onClick = { if (onBlockedClick != null) onBlockedClick() else showSheet = true },
+        shape = RoundedCornerShape(DnDimens.RadiusTile),
+        color = MaterialTheme.colorScheme.background,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+        modifier = modifier
+            .size(56.dp)
+            .semantics { contentDescription = askLabel }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.ai_ask_fab),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+    } else Surface(
         onClick = { if (onBlockedClick != null) onBlockedClick() else showSheet = true },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -384,7 +403,7 @@ private fun gotoLabelRes(screen: String): Int? = when (screen) {
  * @param dimmed AI가 더 이상 기억하지 않는 지난 말풍선. 반투명으로 그린다
  */
 @Composable
-private fun MessageBubble(
+internal fun MessageBubble(
     message: AiAskMessage,
     canRetry: Boolean,
     onRetry: () -> Unit,
@@ -491,7 +510,7 @@ private fun ThinkingBubble() {
 
 /** 입력창 오른쪽 원형 전송 버튼 (시안의 잉크 원 + 화살표) */
 @Composable
-private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun SendButton(enabled: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         enabled = enabled,

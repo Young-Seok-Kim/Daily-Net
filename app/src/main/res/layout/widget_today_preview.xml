@@ -20,7 +20,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="-420"
+        android:text="420"
         android:textColor="@color/widget_deficit"
         android:textSize="24sp"
         android:textStyle="bold" />
@@ -28,7 +28,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/widget_kcal_today"
+        android:text="@string/net_words_burned"
         android:textColor="@color/widget_sub_text"
         android:textSize="11sp" />
 

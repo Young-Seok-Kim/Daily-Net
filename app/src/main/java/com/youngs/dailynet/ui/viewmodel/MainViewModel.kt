@@ -410,18 +410,7 @@ class MainViewModel @Inject constructor(
 
     val mainListState = LazyListState()
 
-    // 최근 추이 차트의 가로 스크롤 위치. 상세 화면에 갔다 돌아와도 보던 구간이 유지되도록 ViewModel에 보관
-    val trendChartState = LazyListState()
-
-    // 최근 추이 차트가 몇 달 전까지 펼쳐져 있는지. 0이면 이번 달만.
-    // 왼쪽 끝(과거)까지 밀 때마다 1씩 늘어난다.
-    //
-    // 스크롤 위치와 짝이라서 함께 ViewModel에 둔다. 이 값만 화면 쪽에 두면
-    // 상세에 갔다 돌아왔을 때 목록은 이번 달로 줄어드는데 스크롤 위치만 남아
-    // 보던 구간이 엉뚱한 곳으로 튄다.
-    var trendChartMonthsBack by mutableIntStateOf(0)
-
-    // 몸무게 추이 차트의 가로 스크롤 위치 (위와 같은 이유).
+    // 몸무게 추이 차트의 가로 스크롤 위치 (상세 화면에 갔다 돌아와도 보던 구간이 유지되도록).
     // 그래프 → 정산 상세 → 뒤로가기로 돌아와도 보던 구간이 그대로 남는다.
     val weightChartState = LazyListState()
 
@@ -1411,43 +1400,6 @@ class MainViewModel @Inject constructor(
                 _isPagingLoading.value = false
             }
         }
-    }
-
-    /**
-     * 최근 추이 차트를 한 달치 더 펼친다.
-     *
-     * 기록이 하나도 없는 달은 건너뛴다. 한 달씩만 물러나면 공백 구간에서는
-     * 아무리 밀어도 막대가 늘지 않아 멈춘 것처럼 보이기 때문에,
-     * 다음으로 기록이 있는 달까지 한 번에 물러난다.
-     *
-     * Room에는 서버에서 받아온 만큼만 쌓여 있으므로 다음 페이지도 함께 당겨온다.
-     */
-    fun expandTrendChart() {
-        val next = trendChartMonthsBack + 1
-        val boundary = monthStart(next)
-        // allDailyRecord는 최신순(DESC)이라, 경계보다 과거인 것 중 첫 번째가 "바로 다음 기록"이다
-        val older = allDailyRecord.value.firstOrNull { it.date < boundary }
-        trendChartMonthsBack = if (older == null) next else maxOf(next, monthsBackOf(older.date))
-        loadMoreDailyRecords()
-    }
-
-    /** monthsBack 달 전 1일 (yyyy-MM-01). 날짜가 고정폭이라 문자열 비교로 대소를 가릴 수 있다. */
-    private fun monthStart(monthsBack: Int): String {
-        val c = Calendar.getInstance()
-        c.add(Calendar.MONTH, -monthsBack)
-        return String.format(
-            Locale.getDefault(), "%04d-%02d-01",
-            c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1
-        )
-    }
-
-    /** yyyy-MM-dd가 이번 달로부터 몇 달 전인지 */
-    private fun monthsBackOf(date: String): Int {
-        val c = Calendar.getInstance()
-        val nowIndex = c.get(Calendar.YEAR) * 12 + c.get(Calendar.MONTH)
-        val year = date.substring(0, 4).toIntOrNull() ?: return 0
-        val month = date.substring(5, 7).toIntOrNull() ?: return 0
-        return (nowIndex - (year * 12 + (month - 1))).coerceAtLeast(0)
     }
 
     val allDailyRecord: StateFlow<List<DailyRecordModel>> = repository.getAllDailyRecordRoom()

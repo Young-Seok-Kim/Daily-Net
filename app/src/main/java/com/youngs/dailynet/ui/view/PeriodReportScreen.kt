@@ -133,12 +133,7 @@ fun PeriodReportScreen(
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            MonthHeadlineCard(
-                summary = summary,
-                totalLabel = stringResource(
-                    if (kind == PeriodKind.YEAR) R.string.year_summary_total else R.string.week_summary_total
-                )
-            )
+            MonthHeadlineCard(summary = summary, surplusDays = records.count { it.netCalories > 0 })
 
             PeriodEvaluationSection(
                 mainViewModel = mainViewModel,

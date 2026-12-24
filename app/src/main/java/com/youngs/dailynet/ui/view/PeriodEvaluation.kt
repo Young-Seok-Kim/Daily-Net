@@ -400,12 +400,12 @@ private fun PeriodEvaluationCard(
                 EvalParagraph(
                     label = stringResource(R.string.period_eval_diet),
                     text = evaluation.diet,
-                    color = DnTheme.net.carb
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 EvalParagraph(
                     label = stringResource(R.string.period_eval_exercise),
                     text = evaluation.exercise,
-                    color = DnTheme.net.protein
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 if (evaluation.actions.isNotEmpty()) {

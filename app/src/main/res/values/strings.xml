@@ -165,16 +165,12 @@
     <string name="profile_height">Height</string>
     <string name="profile_start_weight">Starting weight</string>
     <string name="profile_current_weight">Current (%1$s)</string>
-    <string name="total_calories_title">Cumulative calorie balance</string>
-    <string name="last_updated">Last updated · %1$s</string>
-    <string name="stat_est_weight">Est. weight</string>
     <string name="stat_record_days">Days logged</string>
     <string name="stat_avg_net">Avg. net</string>
-    <string name="recent_trend">Recent trend</string>
 
     <!-- Weekly summary (tap the week divider) -->
     <string name="week_summary_days">%1$d days logged · %2$d with exercise</string>
-    <string name="week_summary_net_avg">Net %1$d kcal per day</string>
+    <string name="week_summary_net_avg">Daily average: %1$s</string>
     <string name="week_summary_macro_title">Daily average macros</string>
     <string name="week_summary_macro_basis">(based on %1$d days)</string>
 
@@ -185,7 +181,6 @@
 
     <!-- Yearly summary (tap the year divider) -->
     <string name="year_summary_total">Year total</string>
-    <string name="week_summary_total">Week total</string>
     <string name="period_report_empty">No records for this period.</string>
 
     <!-- AI review of a week / month / year -->
@@ -271,11 +266,7 @@
     <string name="settings_show_week_divider_subtitle">A row per week with its summary and AI review</string>
 
     <!-- Month report screen -->
-    <string name="month_report_daily_title">Net calories by day</string>
-    <string name="month_report_daily_hint">Tap a bar to see its details above, and tap again to open that day.</string>
-    <string name="month_report_tap_day">Tap a bar on the chart</string>
     <string name="month_report_no_record">No record</string>
-    <string name="month_report_weekly_title">Week by week</string>
     <string name="month_report_weight_title">Weight change</string>
     <string name="month_report_weight_empty">Weight was logged on fewer than two days, so there is no curve to draw.</string>
     <string name="month_report_highlight_title">Highlights</string>
@@ -348,7 +339,6 @@
     <!-- Daily record screen -->
     <string name="weight_label">Current weight (kg)</string>
     <string name="weight_placeholder">e.g. 75.5</string>
-    <string name="net_calories_value">Net %1$d kcal</string>
     <string name="steps_label">Steps 👣</string>
     <string name="steps_placeholder">Filled in automatically</string>
     <string name="steps_support_today">Today\'s steps fill in automatically · tap refresh if nothing appears</string>
@@ -429,9 +419,7 @@
     <!-- Home screen widget -->
     <string name="widget_label">Today\'s net calories</string>
     <string name="widget_description">See today\'s net calories at a glance, and tap to log your day.</string>
-    <string name="widget_kcal_today">kcal today</string>
     <!-- 1x1 크기에서 쓰는 짧은 단위. "kcal today"는 한 칸에 들어가지 않는다. -->
-    <string name="widget_kcal_short">kcal</string>
     <string name="widget_not_recorded">Log today</string>
     <string name="widget_not_recorded_hint">Not logged yet</string>
 
@@ -515,12 +503,7 @@
     <string name="calendar_sync_partial">Exercise events: %1$d added, %2$d updated, but pass events could not be written because of a network problem. Please try again.</string>
 
     <!-- 리디자인(b53)에서 추가: 홈 히어로·추이·월 정산·AI 리포트 카드 -->
-    <string name="hero_badge_today">Today %1$d</string>
-    <string name="hero_badge_yesterday">Yesterday %1$d</string>
-    <string name="trend_week_avg">7-day avg %1$d</string>
-    <string name="trend_goal">Daily goal %1$d</string>
     <string name="exercise_chip">Exercise</string>
-    <string name="month_report_balance_days">%1$d deficit · %2$d surplus</string>
     <string name="month_report_go_record">Log this month</string>
     <string name="month_report_of_days">of %1$d logged</string>
     <string name="macro_carb_full">Carbs</string>
@@ -744,4 +727,23 @@
     <string name="preview_similar_ask_note">Uses 1 AI question</string>
     <string name="preview_ask_unknown">Couldn\'t work that out. Try writing it another way.</string>
     <string name="preview_mets_ai">Uses the intensity AI chose (%1$s METs)</string>
+
+    <!-- 부호 대신 말로 적는 순칼로리와 블록 저울 -->
+    <string name="scale_steps">Steps</string>
+    <string name="scale_extra">Extra</string>
+    <string name="net_words_burned">kcal more burned</string>
+    <string name="net_words_eaten">kcal more eaten</string>
+    <string name="net_side_burned">Burned</string>
+    <string name="net_side_eaten">Ate</string>
+    <string name="home_total_burned">%1$d days: %2$s kcal more burned.</string>
+    <string name="home_total_eaten">%1$d days: %2$s kcal more eaten.</string>
+    <string name="home_total_weight">About %1$s kg of body weight.</string>
+    <string name="home_empty">Start with breakfast</string>
+    <string name="month_calendar_week">Week</string>
+    <string name="month_headline_days">%1$d days logged, %2$d with exercise.</string>
+    <string name="month_headline_surplus">%1$d days with more eaten.</string>
+    <string name="weight_down">Down %1$s kg</string>
+    <string name="weight_up">Up %1$s kg</string>
+    <string name="net_full_burned">%1$s kcal more burned</string>
+    <string name="net_full_eaten">%1$s kcal more eaten</string>
 </resources>

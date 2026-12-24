@@ -2,9 +2,11 @@ package com.youngs.dailynet.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.youngs.dailynet.R
 
 /*
  * 폰트는 시스템 기본을 쓰고 크기·굵기·자간으로만 위계를 잡는다.
@@ -64,6 +66,16 @@ val DailyNetTypography = Typography(
         fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp
     )
 )
+
+/**
+ * kcal 숫자 글꼴 (Barlow Condensed Bold, SIL OFL 1.1). 숫자와 부호만 남겨 12KB다.
+ * 없는 글자(한글·kcal)는 시스템 글꼴로 넘어간다.
+ */
+val NumberFamily = FontFamily(Font(R.font.barlow_condensed_digits, FontWeight.Bold))
+
+/** 저울 눈금처럼 좁고 굵은 숫자. 자릿수 폭도 고정한다 */
+fun TextStyle.number(): TextStyle =
+    copy(fontFamily = NumberFamily, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
 
 /** 숫자용. 자릿수 폭을 고정(tnum)해 세로로 나열된 kcal 이 흔들리지 않는다 */
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
