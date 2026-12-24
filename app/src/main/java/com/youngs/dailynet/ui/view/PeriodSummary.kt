@@ -181,7 +181,8 @@ fun MonthSummaryPanel(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = String.format(Locale.getDefault(), "%+.1f kg", diff),
-                        style = MaterialTheme.typography.titleMedium.tabular()
+                        style = MaterialTheme.typography.titleMedium.tabular(),
+                        color = DnTheme.net.of(diff)
                     )
                     Text(
                         text = stringResource(R.string.month_summary_weight),
@@ -207,7 +208,8 @@ fun MonthSummaryPanel(
             text = stringResource(R.string.week_summary_net_avg, netFullText(summary.netAverage)),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 4.dp),
+            color = DnTheme.net.of(summary.netAverage)
         )
 
         MacroSection(summary)
@@ -279,7 +281,8 @@ fun WeekSummaryPanel(
             Text(
                 text = stringResource(R.string.week_summary_net_avg, netFullText(summary.netAverage)),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = DnTheme.net.of(summary.netAverage)
             )
         }
 

@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,10 +41,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.youngs.dailynet.R
@@ -65,7 +70,9 @@ fun NetScale(
     frame: () -> ScaleFrame,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
-    onField: Boolean = false
+    onField: Boolean = false,
+    /** 블록을 눌렀을 때. null이면 누를 수 없다 */
+    onItemClick: ((ScaleKind) -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     val net = DnTheme.net
@@ -98,7 +105,25 @@ fun NetScale(
             ResourcesCompat.getFont(context, R.font.barlow_condensed_digits), height
         )
     }
-    Canvas(modifier = modifier.aspectRatio(NetScaleArt.WIDTH / height)) {
+    val click by rememberUpdatedState(onItemClick)
+    val currentFrame by rememberUpdatedState(frame)
+    val touch = if (onItemClick == null) Modifier else Modifier
+        .pointerInput(height) {
+            detectTapGestures { at ->
+                val unit = NetScaleArt.WIDTH / size.width
+                NetScaleArt.hit(at.x * unit, at.y * unit, currentFrame(), height)?.let { click?.invoke(it) }
+            }
+        }
+        .semantics {
+            // 그림 하나라 블록마다 초점을 줄 수 없다. 읽어주기 기능에서는 동작 목록으로 고른다
+            customActions = frame().items.map { item ->
+                CustomAccessibilityAction("${names[item.kind].orEmpty()} ${item.kcal} kcal") {
+                    click?.invoke(item.kind)
+                    true
+                }
+            }
+        }
+    Canvas(modifier = modifier.then(touch).aspectRatio(NetScaleArt.WIDTH / height)) {
         drawIntoCanvas { art.draw(it.nativeCanvas, size.width, frame()) }
     }
 }
@@ -189,7 +214,7 @@ fun SummaryScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Un
                 Text(
                     text = stringResource(if (over) R.string.report_over else R.string.report_under),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (over) net.surplus else net.deficit
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))

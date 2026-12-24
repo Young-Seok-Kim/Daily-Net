@@ -733,6 +733,10 @@
     <string name="net_words_eaten">kcal 더 먹었어요</string>
     <string name="net_side_burned">더 씀</string>
     <string name="net_side_eaten">더 먹음</string>
+    <string name="home_scale_hint">블록을 누르면 내역이 나와요.</string>
+    <string name="scale_item_open_day">이날 전체 보기</string>
+    <string name="scale_item_no_list">이 기록에는 항목별 내역이 없어요.</string>
+    <string name="scale_item_bmr">숨 쉬고 체온을 지키는 데 하루 동안 쓰는 칼로리예요. 가만히 있어도 써요.</string>
     <string name="home_total_burned">%1$d일 동안 %2$s kcal 더 썼어요.</string>
     <string name="home_total_eaten">%1$d일 동안 %2$s kcal 더 먹었어요.</string>
     <string name="home_total_weight">체중으로 치면 약 %1$s kg이에요.</string>

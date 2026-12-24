@@ -149,9 +149,12 @@ fun netFullText(net: Int): String =
 fun NetStatement(
     net: Int,
     modifier: Modifier = Modifier,
-    color: Color = DnTheme.net.onField,
+    /** 민트·코랄 결과 면 위인지. 면 위에서는 같은 계열 글자가 묻혀 말을 색 띠에 담는다 */
+    onField: Boolean = true,
     numberSize: TextUnit = 64.sp
 ) {
+    val colors = DnTheme.net
+    val color = if (onField) colors.onField else colors.of(net)
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = formatKcal(abs(net)),
@@ -164,20 +167,25 @@ fun NetStatement(
             text = stringResource(if (net <= 0) R.string.net_words_burned else R.string.net_words_eaten),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = color,
+            color = if (onField) MaterialTheme.colorScheme.surface else color,
             maxLines = 1,
-            modifier = Modifier.alignByBaseline()
+            modifier = Modifier.alignByBaseline().then(
+                if (onField) Modifier
+                    .background(colors.of(net), RoundedCornerShape(DnDimens.RadiusChip))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                else Modifier
+            )
         )
     }
 }
 
-/** 목록·띠에 쓰는 짧은 표기. "1,378 더 씀" */
+/** 목록·띠에 쓰는 짧은 표기. "1,378 더 씀". 색도 더 썼는지 더 먹었는지를 따른다 */
 @Composable
 fun NetValue(
     net: Int,
     modifier: Modifier = Modifier,
     size: TextUnit = 19.sp,
-    color: Color = MaterialTheme.colorScheme.onSurface
+    color: Color = DnTheme.net.of(net)
 ) {
     Row(modifier = modifier) {
         Text(

@@ -183,7 +183,7 @@ fun NetPreviewSheet(
             )
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 NetStatement(
-                    net = result.net, color = MaterialTheme.colorScheme.onSurface,
+                    net = result.net, onField = false,
                     numberSize = 38.sp, modifier = Modifier.weight(1f)
                 )
                 if (!extra.isEmpty) {

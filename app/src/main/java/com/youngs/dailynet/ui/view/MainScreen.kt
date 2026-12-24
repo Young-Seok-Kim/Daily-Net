@@ -223,6 +223,8 @@ fun MainScreen(
     val totalCalories by mainViewModel.totalNetCalories.collectAsState()
     val weeklyCaloriesMap by mainViewModel.weeklyCaloriesMap.collectAsState()
     var selectedDateToDelete by remember { mutableStateOf<String?>(null) }
+    // 맨 위 저울에서 누른 블록. 있으면 그 항목의 내역 시트가 뜬다
+    var openedItem by remember { mutableStateOf<ScaleKind?>(null) }
     val userProfile by mainViewModel.userProfile.collectAsState()
     val isPagingLoading by mainViewModel.isPagingLoading.collectAsState()
 
@@ -284,6 +286,20 @@ fun MainScreen(
 
     // 페이징 제거: 첫 로그인 시 checkProfile에서 전체를 한 번에 로드하고 이후엔 캐시를 사용한다.
     // (스크롤 페이징이 먼저 돌아 전체 로드를 건너뛰던 경쟁 상태를 방지)
+
+    openedItem?.let { kind ->
+        if (latest != null) {
+            ScaleItemSheet(
+                record = latest,
+                kind = kind,
+                onOpenDay = {
+                    openedItem = null
+                    onNavigateToDetail(latest.date)
+                },
+                onDismiss = { openedItem = null }
+            )
+        }
+    }
 
     selectedDateToDelete?.let { date ->
         // 되돌릴 수 없는 동작이라 날짜와 순칼로리를 대상 박스로 보여 눈으로 대조하게 한다
@@ -444,7 +460,7 @@ fun MainScreen(
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 item {
-                    TodayScaleField(latest)
+                    TodayScaleField(latest, onItemClick = { openedItem = it })
                     if (dailyRecords.isNotEmpty()) TotalSentence(totalCalories, dailyRecords.size)
                     // 쓸 수 있는 운동 이용권이 있으면 남은 양을 한 줄로. 없으면 아무것도 안 그린다
                     PassSummaryRow(
@@ -905,8 +921,7 @@ private fun SectionDivider(
             )
             NetValue(
                 net = calories,
-                size = if (emphasized) 19.sp else 16.sp,
-                color = titleColor
+                size = if (emphasized) 19.sp else 16.sp
             )
 
             if (onToggle != null) {
@@ -1125,7 +1140,7 @@ internal fun fullDayText(dateString: String): String {
  * 바탕색이 결과를 말한다 — 더 쓴 날은 민트, 더 먹은 날은 코랄.
  */
 @Composable
-internal fun TodayScaleField(record: DailyRecordModel?) {
+internal fun TodayScaleField(record: DailyRecordModel?, onItemClick: ((ScaleKind) -> Unit)? = null) {
     val net = DnTheme.net
     Column(
         modifier = Modifier
@@ -1149,9 +1164,18 @@ internal fun TodayScaleField(record: DailyRecordModel?) {
             val frame = remember(items) { NetScaleStory(items).end() }
             val label = stringResource(R.string.scale_in) + " ${frame.intake} kcal, " +
                 stringResource(R.string.scale_out) + " ${frame.burned} kcal"
+            if (record != null && onItemClick != null) {
+                Text(
+                    text = stringResource(R.string.home_scale_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = net.onField,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                )
+            }
             NetScale(
                 frame = { frame },
                 onField = true,
+                onItemClick = onItemClick,
                 // 태블릿·가로 화면에서 저울이 화면을 다 차지하지 않게 폭을 막는다
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { contentDescription = label }
             )
@@ -1161,7 +1185,7 @@ internal fun TodayScaleField(record: DailyRecordModel?) {
     }
 }
 
-/** 하단 고정 줄: "오늘의 정산"과 그 옆 버튼([side], AI) */
+/** 하단 고정 줄: 왼쪽 버튼([side], AI)과 "오늘의 정산" */
 @Composable
 internal fun HomeBottomBar(onRecord: () -> Unit, side: @Composable () -> Unit) {
     Row(
@@ -1172,6 +1196,7 @@ internal fun HomeBottomBar(onRecord: () -> Unit, side: @Composable () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        side()
         Button(
             onClick = onRecord,
             shape = RoundedCornerShape(DnDimens.RadiusTile),
@@ -1179,7 +1204,6 @@ internal fun HomeBottomBar(onRecord: () -> Unit, side: @Composable () -> Unit) {
         ) {
             Text(text = stringResource(R.string.today_record), style = MaterialTheme.typography.titleMedium)
         }
-        side()
     }
 }
 
@@ -1192,7 +1216,8 @@ internal fun TotalSentence(total: Int, days: Int) {
                 if (total <= 0) R.string.home_total_burned else R.string.home_total_eaten,
                 days, formatKcal(kotlin.math.abs(total))
             ),
-            style = MaterialTheme.typography.titleMedium.tabular()
+            style = MaterialTheme.typography.titleMedium.tabular(),
+            color = DnTheme.net.of(total)
         )
         Text(
             text = stringResource(
@@ -1329,6 +1354,7 @@ fun DailyRecordHistoryItem(
         Text(
             text = formatKcal(kotlin.math.abs(item.netCalories)),
             style = MaterialTheme.typography.titleLarge.number(),
+            color = net.of(item.netCalories),
             textAlign = TextAlign.End,
             maxLines = 1,
             modifier = Modifier.width(LEDGER_KCAL_WIDTH).semantics { contentDescription = spoken }

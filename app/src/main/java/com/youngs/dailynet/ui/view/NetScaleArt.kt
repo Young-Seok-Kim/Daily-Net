@@ -64,12 +64,7 @@ class NetScaleArt(
         path.close()
         canvas.drawPath(path, fill)
 
-        // 다 올렸을 때 더 높은 쪽이 들어가도록 배율을 잡는다. 올리는 동안 블록 크기가 변하지 않는다
-        val heaviest = max(
-            frame.items.filterNot { it.kind.isBurn }.sumOf { it.kcal },
-            frame.items.filter { it.kind.isBurn }.sumOf { it.kcal }
-        )
-        val perKcal = min(MAX_PER_KCAL, (height - RESERVED) / heaviest.coerceAtLeast(1))
+        val perKcal = perKcal(frame.items, height)
         val angle = frame.angle * TILT
 
         canvas.save()
@@ -96,7 +91,7 @@ class NetScaleArt(
         frame.items.forEachIndexed { i, item ->
             val drop = frame.drops[i]
             if (item.kind.isBurn != burn || drop <= 0f) return@forEachIndexed
-            val h = max(3f, item.kcal * perKcal)
+            val h = blockHeight(item, perKcal)
             top -= h
             val y = top - (1 - drop * drop) * 70f
             fill.color = if (burn) palette.burn else palette.eat
@@ -156,5 +151,44 @@ class NetScaleArt(
 
         /** 연출의 기울기(최대 14도)를 블록이 쓰러져 보이지 않는 만큼으로 줄인다 */
         private const val TILT = 0.65f
+
+        /** 얇은 블록도 손가락으로 누를 수 있게 보장하는 높이 */
+        private const val MIN_TOUCH = 32f
+
+        /** 다 올렸을 때 더 높은 쪽이 들어가도록 배율을 잡는다. 올리는 동안 블록 크기가 변하지 않는다 */
+        private fun perKcal(items: List<ScaleItem>, height: Float): Float {
+            val heaviest = max(
+                items.filterNot { it.kind.isBurn }.sumOf { it.kcal },
+                items.filter { it.kind.isBurn }.sumOf { it.kcal }
+            )
+            return min(MAX_PER_KCAL, (height - RESERVED) / heaviest.coerceAtLeast(1))
+        }
+
+        private fun blockHeight(item: ScaleItem, perKcal: Float): Float = max(3f, item.kcal * perKcal)
+
+        /**
+         * 도면 좌표 ([x], [y])에 놓인 블록. 다 올린 저울을 기준으로 한다. 블록 밖이면 null.
+         * 얇은 블록은 [MIN_TOUCH]만큼 넓혀 보고, 겹치면 가운데에 더 가까운 쪽을 고른다.
+         */
+        fun hit(x: Float, y: Float, frame: ScaleFrame, height: Float = HEIGHT): ScaleKind? {
+            val beamY = height - FULCRUM
+            // 저울이 기운 만큼 손가락 자리를 되돌리면 블록이 똑바로 선 좌표가 된다
+            val rad = Math.toRadians((-frame.angle * TILT).toDouble())
+            val dx = x - CX
+            val dy = y - beamY
+            val ux = (dx * cos(rad) - dy * sin(rad)).toFloat()
+            val uy = (dx * sin(rad) + dy * cos(rad)).toFloat()
+            val burn = ux > 0
+            if (kotlin.math.abs(kotlin.math.abs(ux) - ARM) > BLOCK / 2 + 8f) return null
+
+            val perKcal = perKcal(frame.items, height)
+            var bottom = -4f
+            return frame.items.filter { it.kind.isBurn == burn }.map { item ->
+                val h = blockHeight(item, perKcal)
+                val center = bottom - h / 2
+                bottom -= h
+                item.kind to kotlin.math.abs(uy - center) / (max(h, MIN_TOUCH) / 2)
+            }.filter { it.second <= 1f }.minByOrNull { it.second }?.first
+        }
     }
 }
