@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,6 +45,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -353,18 +355,59 @@ fun DailyRecordScreen(
         }
     }
 
-    BackHandler(enabled = true) {
+    // ── 화면을 떠날 때 ──
+    // 적은 글은 분석해야 저장된다. 뒤로가기·날짜 넘기기·몸무게 그래프 모두 돌아오면 기록을 새로 불러와
+    // 적던 글이 사라지므로, 분석 전 내용이 있으면 먼저 묻는다
+    var pendingLeave by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leave(action: () -> Unit) {
+        if (recordDirty) pendingLeave = action else action()
+    }
+
+    fun leaveBack() {
         if (uiState.analyzing) {
             // 분석 중 이탈하면 결과를 못 보므로 붙잡아 둔다
-            Toast.makeText(
-                                    context,
-                                    context.getString(R.string.analyzing_wait),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+            Toast.makeText(context, context.getString(R.string.analyzing_wait), Toast.LENGTH_SHORT).show()
         } else {
-            mainViewModel.clearTodayDraft()
-            onBack()
+            leave {
+                mainViewModel.clearTodayDraft()
+                onBack()
+            }
         }
+    }
+
+    pendingLeave?.let { action ->
+        DnDialog(
+            title = stringResource(R.string.leave_unsaved_title),
+            body = stringResource(R.string.leave_unsaved_body),
+            tone = DnDialogTone.Destructive,
+            primaryLabel = stringResource(R.string.leave_unsaved_confirm),
+            onPrimary = {
+                pendingLeave = null
+                action()
+            },
+            secondaryLabel = stringResource(R.string.leave_unsaved_stay),
+            onDismiss = { pendingLeave = null }
+        )
+    }
+
+    // 화면 키보드가 없으면(블루투스 키보드 등) 키보드를 닫는 뒤로가기가 여기까지 온다.
+    // 적는 중이면 나가지 않고 입력만 끝낸다
+    val focusManager = LocalFocusManager.current
+    var editing by remember { mutableStateOf(false) }
+    BackHandler(enabled = true) {
+        if (editing) focusManager.clearFocus() else leaveBack()
+    }
+
+    // 화면 키보드를 닫으면 입력도 끝낸다. 남겨 두면 뒤로가기를 한 번 더 눌러야 나가진다.
+    // 칸을 옮기는 사이 잠깐 닫힌 것으로 보일 수 있어 조금 기다린다
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible && imeWasVisible) {
+            delay(200)
+            focusManager.clearFocus()
+        }
+        imeWasVisible = imeVisible
     }
 
     var weightInput by remember { mutableStateOf("") }
@@ -526,14 +569,18 @@ fun DailyRecordScreen(
             scope.launch { swipeOffset.animateTo(0f, tween(250)) }
             return
         }
-        scope.launch {
-            // 현재 본문을 민 방향으로 마저 내보낸다
-            swipeOffset.animateTo(-step * width, tween(180))
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onSwipeDate(target)
-            // 새 날짜 본문은 반대쪽에서 들어온다
-            swipeOffset.snapTo(step * width)
-            swipeOffset.animateTo(0f, tween(250))
+        // 물어보는 동안은 본문을 제자리에 둔다
+        if (recordDirty) scope.launch { swipeOffset.animateTo(0f, tween(250)) }
+        leave {
+            scope.launch {
+                // 현재 본문을 민 방향으로 마저 내보낸다
+                swipeOffset.animateTo(-step * width, tween(180))
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSwipeDate(target)
+                // 새 날짜 본문은 반대쪽에서 들어온다
+                swipeOffset.snapTo(step * width)
+                swipeOffset.animateTo(0f, tween(250))
+            }
         }
     }
 
@@ -594,7 +641,7 @@ fun DailyRecordScreen(
                     // 나가면 그 끼니가 빠진 채 정산되고, 뒤늦게 온 사진 텍스트는 결과와 어긋난다.
                     val photoBusy = photoProcessingField != null
                     RecordBottomBar(
-                        visible = !WindowInsets.isImeVisible,
+                        visible = !imeVisible,
                         onAnalyze = { activity?.let { mainViewModel.checkAndAnalyze(it) } },
                         showAnalyze = !isReadOnly,
                         enabled = !uiState.analyzing && !photoBusy,
@@ -676,18 +723,7 @@ fun DailyRecordScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = {
-                            if (uiState.analyzing) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.analyzing_wait),
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                mainViewModel.clearTodayDraft()
-                                onBack()
-                            }
-                        }) {
+                        IconButton(onClick = { leaveBack() }) {
                             Icon(
                                 Icons.Default.ArrowBack,
                                 contentDescription = stringResource(R.string.cd_back)
@@ -708,7 +744,7 @@ fun DailyRecordScreen(
                             }
                         }
                         // 이 날짜를 기준으로 몸무게 추이 그래프를 연다
-                        IconButton(onClick = { onNavigateToWeightTrend(uiState.date) }) {
+                        IconButton(onClick = { leave { onNavigateToWeightTrend(uiState.date) } }) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_weight_chart),
                                 contentDescription = stringResource(R.string.weight_trend_title)
@@ -724,6 +760,7 @@ fun DailyRecordScreen(
                     .padding(padding)
                     .consumeWindowInsets(padding)
                     .imePadding()
+                    .onFocusChanged { editing = it.hasFocus }
                     .onSizeChanged { contentWidth = it.width }
                     // 칩 줄 등 자식 가로 스크롤이 남긴 드래그를 받는다 (위 swipeNestedScroll 참고)
                     .nestedScroll(swipeNestedScroll)

@@ -364,6 +364,10 @@
     <string name="ai_report_title">AI 분석 레포트</string>
     <string name="badge_just_done">방금 완료</string>
     <string name="analyzing_wait">분석 중이에요. 잠시만 기다려주세요</string>
+    <string name="leave_unsaved_title">분석하지 않은 내용이 있어요</string>
+    <string name="leave_unsaved_body">지금 나가면 적은 내용이 사라져요.</string>
+    <string name="leave_unsaved_confirm">나가기</string>
+    <string name="leave_unsaved_stay">계속 적기</string>
     <string name="analyze_wait_photo">사진을 읽는 중이에요…</string>
     <string name="analyzing_title">🤖 AI가 분석 중이에요</string>
     <string name="analyzing_inline">AI가 분석 중이에요</string>
