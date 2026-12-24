@@ -39,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,8 @@ internal fun InputSection(
     onValueChange: (String) -> Unit,
     hint: String,
     enabled: Boolean,
+    /** 나타나자마자 커서를 두고 키보드를 올린다 */
+    autoFocus: Boolean = false,
     action: @Composable () -> Unit = {},
     below: @Composable ColumnScope.(focused: Boolean) -> Unit = {}
 ) {
@@ -93,6 +96,7 @@ internal fun InputSection(
     val focused by interaction.collectIsFocusedAsState()
     val requester = remember { FocusRequester() }
     val band by animateColorAsState(if (focused) colors.primaryContainer else colors.background, label = "inputBand")
+    LaunchedEffect(Unit) { if (autoFocus) requester.requestFocus() }
     // 칩이나 사진으로 글이 바뀌면 커서를 끝에 둔다. 글자만 넘기면 커서가 제자리에 남아 단어 중간에 이어 적힌다
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     var last by remember { mutableStateOf(value) }
