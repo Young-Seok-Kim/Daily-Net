@@ -178,6 +178,19 @@ class NetScaleTest {
         assertEquals("더미 위 빈 곳", null, NetScaleArt.hit(86f, 40f, frame))
     }
 
+    /** 몇백 걸음은 10kcal 남짓이다. 줄로만 그려져 걸음이 빠진 것처럼 보였다 */
+    @Test
+    fun `아주 작은 걸음도 제 자리를 차지한다`() {
+        val items = listOf(
+            ScaleItem(ScaleKind.LUNCH, 1610), ScaleItem(ScaleKind.BMR, 1600), ScaleItem(ScaleKind.STEPS, 10)
+        )
+        val frame = NetScaleStory(items).end()
+        assertEquals(0f, frame.angle, 0.0001f)
+        // 기초대사 꼭대기는 y=80.4. 걸음은 그 위 13만큼이다
+        assertEquals(ScaleKind.STEPS, NetScaleArt.hit(258f, 74f, frame))
+        assertEquals(ScaleKind.BMR, NetScaleArt.hit(258f, 100f, frame))
+    }
+
     @Test
     fun `저울이 기울어도 블록을 따라간다`() {
         val frame = NetScaleStory(listOf(ScaleItem(ScaleKind.LUNCH, 200), ScaleItem(ScaleKind.BMR, 1600))).end()
