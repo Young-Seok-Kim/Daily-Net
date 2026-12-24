@@ -510,6 +510,7 @@ internal fun MonthCalendar(
                         Text(
                             text = formatKcal(abs(total)),
                             style = MaterialTheme.typography.titleMedium.number(),
+                            color = DnTheme.net.of(total),
                             maxLines = 1
                         )
                         // 대부분 더 쓴 주라 말은 반대일 때만 붙인다
@@ -517,7 +518,7 @@ internal fun MonthCalendar(
                             Text(
                                 text = netSideText(total),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = subColor,
+                                color = DnTheme.net.of(total),
                                 maxLines = 1
                             )
                         }
@@ -581,7 +582,8 @@ internal fun MonthWeightCard(records: List<DailyRecordModel>) {
             diff?.let {
                 Text(
                     text = weightDiffText(it),
-                    style = MaterialTheme.typography.bodyMedium.tabular()
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    color = DnTheme.net.of(it)
                 )
             }
         }
@@ -810,7 +812,7 @@ internal fun HighlightCard(
                     label = stringResource(R.string.month_report_best),
                     value = formatKcal(abs(it.netCalories)),
                     sub = "${netSideText(it.netCalories)} ${shortMonthDay(it.date)}",
-                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    valueColor = DnTheme.net.of(it.netCalories),
                     onClick = { onOpenDay(it.date) },
                     modifier = Modifier.weight(1f)
                 )
@@ -829,7 +831,7 @@ internal fun HighlightCard(
                     label = stringResource(R.string.month_report_worst),
                     value = formatKcal(abs(worst.netCalories)),
                     sub = "${netSideText(worst.netCalories)} ${shortMonthDay(worst.date)}",
-                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    valueColor = DnTheme.net.of(worst.netCalories),
                     onClick = { onOpenDay(worst.date) },
                     modifier = Modifier.weight(1f)
                 )

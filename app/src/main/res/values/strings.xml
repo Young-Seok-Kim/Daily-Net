@@ -735,6 +735,10 @@
     <string name="net_words_eaten">kcal more eaten</string>
     <string name="net_side_burned">Burned</string>
     <string name="net_side_eaten">Ate</string>
+    <string name="home_scale_hint">Tap a block for details.</string>
+    <string name="scale_item_open_day">View the whole day</string>
+    <string name="scale_item_no_list">This record has no itemized list.</string>
+    <string name="scale_item_bmr">Calories your body uses in a day just to breathe and stay warm, even at rest.</string>
     <string name="home_total_burned">%1$d days: %2$s kcal more burned.</string>
     <string name="home_total_eaten">%1$d days: %2$s kcal more eaten.</string>
     <string name="home_total_weight">About %1$s kg of body weight.</string>

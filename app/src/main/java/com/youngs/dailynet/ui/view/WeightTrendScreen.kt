@@ -274,7 +274,9 @@ internal fun WeightSummaryCard(shown: List<DailyRecordModel>) {
                         Text(
                             text = weightDiffText(diff),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            // 줄었으면 적자 색, 늘었으면 흑자 색. 칼로리와 같은 규칙
+                            color = DnTheme.net.of(diff)
                         )
                         Text(
                             text = stringResource(

@@ -627,7 +627,7 @@ fun DailyRecordScreen(
                                 Text(
                                     text = netFullText(uiState.netCalories),
                                     style = MaterialTheme.typography.labelLarge.tabular(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = DnTheme.net.of(uiState.netCalories)
                                 )
                             }
                         }

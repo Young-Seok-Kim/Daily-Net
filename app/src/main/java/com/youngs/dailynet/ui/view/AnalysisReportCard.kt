@@ -169,10 +169,12 @@ fun AnalysisReport(
 
 /** 리포트의 한 구간. 위에 얇은 선을 긋고 여백만 준다 */
 @Composable
-internal fun ReportBlock(content: @Composable ColumnScope.() -> Unit) {
+internal fun ReportBlock(divider: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(modifier = Modifier.height(14.dp))
+        if (divider) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(14.dp))
+        }
         content()
         Spacer(modifier = Modifier.height(2.dp))
     }
@@ -180,16 +182,17 @@ internal fun ReportBlock(content: @Composable ColumnScope.() -> Unit) {
 
 /** 끼니 구간: 끼니명 + kcal → 항목 → 탄단지 막대와 한 줄 → AI 한줄평 */
 @Composable
-private fun MealCard(
+internal fun MealCard(
     title: String,
     items: List<AnalysisItem>,
     total: Int,
     macros: MacroSet,
     description: String,
     editable: Boolean,
+    divider: Boolean = true,
     onItemClick: (Int, AnalysisItem) -> Unit
 ) {
-    ReportBlock {
+    ReportBlock(divider) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
@@ -252,7 +255,7 @@ private fun ExerciseCard(
             Text(
                 text = stringResource(R.string.report_exercise_sum, total),
                 style = MaterialTheme.typography.labelLarge.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = DnTheme.net.deficit
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
@@ -268,6 +271,7 @@ private fun ExerciseCard(
                 ItemRow(
                     item = item,
                     editable = editable,
+                    burned = true,
                     onClick = { onItemClick(i, item) }
                 )
             }
@@ -316,9 +320,11 @@ private fun GoalCard(detail: AnalysisDetail) {
  * 사용자가 고친 항목은 AI가 냈던 값을 작게 같이 보여줘서 무엇을 얼마나 고쳤는지 보이게 한다.
  */
 @Composable
-private fun ItemRow(
+internal fun ItemRow(
     item: AnalysisItem,
     editable: Boolean,
+    /** 쓴 칼로리(운동·걸음)인지. 적자 색으로 적는다 */
+    burned: Boolean = false,
     onClick: () -> Unit
 ) {
     val rowModifier = Modifier
@@ -352,6 +358,7 @@ private fun ItemRow(
                 style = MaterialTheme.typography.titleLarge.number(),
                 color = when {
                     item.isEdited -> MaterialTheme.colorScheme.tertiary
+                    burned -> DnTheme.net.deficit
                     else -> MaterialTheme.colorScheme.onSurface
                 }
             )

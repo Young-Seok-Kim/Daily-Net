@@ -1,5 +1,6 @@
 package com.youngs.dailynet
 
+import com.youngs.dailynet.ui.view.NetScaleArt
 import com.youngs.dailynet.data.model.AnalysisDetail
 import com.youngs.dailynet.data.model.AnalysisItem
 import com.youngs.dailynet.data.model.CalorieTotals
@@ -157,5 +158,32 @@ class NetScaleTest {
         assertEquals(-7700, NetPreview.weekNet(-1100))
         assertEquals("-1.0", weekKgText(-1100))
         assertEquals("0.0", weekKgText(-10))
+    }
+
+    /** 똑바로 선 저울에서 아래부터 아침·점심, 오른쪽은 기초대사·운동 */
+    @Test
+    fun `누른 자리의 블록을 찾는다`() {
+        val items = listOf(
+            ScaleItem(ScaleKind.BREAKFAST, 30), ScaleItem(ScaleKind.LUNCH, 1470),
+            ScaleItem(ScaleKind.BMR, 1200), ScaleItem(ScaleKind.WORKOUT, 300)
+        )
+        val frame = NetScaleStory(items).end()
+        assertEquals(0f, frame.angle, 0.0001f)
+        // 저울대는 y=190, 1500kcal이 92 높이다
+        assertEquals(ScaleKind.LUNCH, NetScaleArt.hit(86f, 130f, frame))
+        assertEquals("얇은 블록도 눌린다", ScaleKind.BREAKFAST, NetScaleArt.hit(86f, 184f, frame))
+        assertEquals(ScaleKind.BMR, NetScaleArt.hit(258f, 150f, frame))
+        assertEquals(ScaleKind.WORKOUT, NetScaleArt.hit(258f, 100f, frame))
+        assertEquals("두 더미 사이", null, NetScaleArt.hit(172f, 150f, frame))
+        assertEquals("더미 위 빈 곳", null, NetScaleArt.hit(86f, 40f, frame))
+    }
+
+    @Test
+    fun `저울이 기울어도 블록을 따라간다`() {
+        val frame = NetScaleStory(listOf(ScaleItem(ScaleKind.LUNCH, 200), ScaleItem(ScaleKind.BMR, 1600))).end()
+        assertTrue(frame.angle > 10f)
+        // 왼쪽이 들려 올라가 똑바로 섰을 때보다 13쯤 위에 있다
+        assertEquals(ScaleKind.LUNCH, NetScaleArt.hit(88f, 166f, frame))
+        assertEquals(null, NetScaleArt.hit(88f, 196f, frame))
     }
 }
