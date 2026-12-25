@@ -19,10 +19,7 @@
     <color name="widget_on_idle">#FFFFFF</color>
     <color name="widget_field_deficit">#5FE1B0</color>
     <color name="widget_field_surplus">#FF8A6B</color>
-    <!-- 결과 글자와 그 뒤에 까는 판. ui/theme/Color.kt 의 deficit·surplus·surface -->
-    <color name="widget_plate">#FFFFFF</color>
-    <color name="widget_deficit">#0E7A5A</color>
-    <color name="widget_surplus">#CE3A1B</color>
+    <!-- 단색 민트·코랄 면 위에 바로 얹는 결과 글자·숫자 -->
     <color name="widget_on_field">#06303F</color>
     <color name="widget_eat">#FFFFFF</color>
     <color name="widget_on_eat">#06303F</color>

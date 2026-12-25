@@ -14,6 +14,21 @@
 
 ---
 
+## v1.27.2 (b91) — 2026-12-26
+
+### 스토어 문구
+
+홈 화면 위젯을 한 가지 색으로 깔끔하게 다듬었습니다. 민트·코랄 배경 위에 흰 상자 없이 숫자와 글자가 바로 보이고, 저울이 없는 크기에서는 가운데에 맞춰집니다.
+
+### 상세 내역
+
+- 위젯 결과 면에서 흰 판(`plate`)을 뺐다 (`TodayWidget`). 민트·코랄 단색 배경 위에 `widget_on_field`(#06303F 라이트·#E6F2EE 다크)로 숫자·글자를 바로 얹는다. 1.27.0에서 판 위에만 썼던 `widget_deficit`·`widget_surplus` 글자색을 대신한다.
+- 저울을 못 그리는 폭·기록(`art == null`)에서는 숫자와 방향 글자를 가운데 정렬한다. 저울이 있으면 왼쪽 정렬을 유지하고 여백을 `start 16dp(큰 크기)/14dp`, `end 12dp`로 맞췄다.
+- 위젯 선택 미리보기(`widget_today_preview.xml`)에서도 판 배경을 빼고 글자색을 `widget_on_field`로 바꿨다. 쓰지 않게 된 `widget_preview_plate.xml`과 색 `widget_plate`·`widget_deficit`·`widget_surplus`를 지웠다.
+- 유닛 테스트 229개 통과 (`./gradlew testDebugUnitTest`).
+
+---
+
 ## v1.27.1 (b90) — 2026-12-26
 
 ### 스토어 문구
