@@ -115,6 +115,11 @@ test("parseRemarkShares - 오탐 방지: 일부 메뉴만·불분명한 끼니",
         assert.deepEqual(parseRemarkShares("브런치 둘이 먹음"), {});
     });
 
+    await t.test("끼니에 붙은 특정 메뉴 표현은 끼니 전체로 읽지 않는다", () => {
+        assert.deepEqual(parseRemarkShares("저녁에 먹은 치킨은 둘이 먹음"), {});
+        assert.deepEqual(parseRemarkShares("저녁에 치킨은 둘이 먹음"), {});
+    });
+
     await t.test("사람 수가 아니라 양(2인분)은 사람 수로 읽지 않는다", () => {
         assert.deepEqual(parseRemarkShares("저녁은 2인분 먹음"), {});
         assert.deepEqual(parseRemarkShares("점심은 3인분 나눠먹음"), {});
@@ -129,6 +134,20 @@ test("parseRemarkShares - 오탐 방지: 일부 메뉴만·불분명한 끼니",
         assert.deepEqual(parseRemarkShares(null), {});
         assert.deepEqual(parseRemarkShares("야근했음"), {});
         assert.deepEqual(parseRemarkShares("기분 좋은 저녁"), {});
+    });
+});
+
+test("parseRemarkShares - 끼니와 특정 메뉴를 함께 언급한 12-25 실제 비고", async (t) => {
+    await t.test("점심하고 치킨은 둘이 먹음 + 점심은 크리스마스 코스 → lunch 2", () => {
+        assert.deepEqual(
+            parseRemarkShares("점심하고 치킨은 둘이 먹음, 점심은 크리스마스 코스라 양 얼마안댐"),
+            { lunch: 2 }
+        );
+    });
+
+    await t.test("끼니가 연결어로 나란히 공유 대상이면 그 끼니만 전체 공유로 읽는다", () => {
+        assert.deepEqual(parseRemarkShares("점심하고 치킨은 둘이 먹음"), { lunch: 2 });
+        assert.deepEqual(parseRemarkShares("점심이랑 치킨은 둘이 먹음"), { lunch: 2 });
     });
 });
 
