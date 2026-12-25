@@ -63,7 +63,8 @@ import kotlin.math.abs
  *
  * 홈 화면의 결과 면을 옮겨 온 모양이다. 바탕색이 결과를 말하고 저울이 무거운 쪽으로 기운다.
  * - **정산 전**: 보여줄 값이 없어 홈의 "오늘의 정산" 단추와 같은 색으로 입력을 권한다.
- * - **정산 완료**: 더 쓴 날은 민트, 더 먹은 날은 코랄. 숫자 글꼴도 홈과 같다.
+ * - **정산 완료**: 더 쓴 날은 민트, 더 먹은 날은 코랄. 흰 판 없이 단색 면 위에 진한 글자로 쓴다.
+ *   숫자 글꼴도 홈과 같다. 저울을 못 넣는 폭이면 숫자와 글자를 가운데에 둔다.
  *
  * 데이터는 Room만 읽는다. 위젯이 네트워크를 타면 홈 화면을 넘길 때마다
  * Firestore를 왕복하게 되고, 오프라인에서는 빈 위젯이 된다.
@@ -168,13 +169,13 @@ class TodayWidget : GlanceAppWidget() {
     private fun Compact(context: Context, record: DailyRecordModel, size: DpSize) {
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
-                modifier = GlanceModifier.plate(horizontal = 6.dp),
+                modifier = GlanceModifier.padding(horizontal = 6.dp),
                 horizontalAlignment = Alignment.Horizontal.CenterHorizontally
             ) {
                 NumberImage(context, record.netCalories, height = 24.dp, maxWidth = size.width - 20.dp)
                 Spacer(modifier = GlanceModifier.height(3.dp))
                 // 부호를 뺐으므로 어느 쪽인지는 한 칸에서도 말로 남긴다
-                Words(context.getString(sideText(record.netCalories)), 12, record.netCalories)
+                Words(context.getString(sideText(record.netCalories)), 12)
             }
         }
     }
@@ -192,21 +193,31 @@ class TodayWidget : GlanceAppWidget() {
         // 글자가 저울에 밀려 잘리는 폭이면 "더 씀"으로 줄인다
         val words = if (art == WidgetArt.Size.MINI && size.width < FULL_WORDS) sideText(record.netCalories)
         else if (record.netCalories <= 0) R.string.net_words_burned else R.string.net_words_eaten
+        // 저울이 없으면 오른쪽 절반이 비어 보인다. 이때는 숫자와 글자를 가운데에 모은다
+        val centered = art == null
 
         Row(
-            modifier = GlanceModifier.fillMaxSize().padding(start = if (large) 14.dp else 10.dp, end = 10.dp),
+            modifier = GlanceModifier.fillMaxSize().padding(
+                start = if (centered) 12.dp else if (large) 16.dp else 14.dp,
+                end = 12.dp
+            ),
             verticalAlignment = Alignment.Vertical.CenterVertically
         ) {
-            Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.CenterStart) {
-                Column(modifier = GlanceModifier.plate(horizontal = PLATE_SIDE)) {
+            Box(
+                modifier = GlanceModifier.defaultWeight(),
+                contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart
+            ) {
+                Column(
+                    horizontalAlignment = if (centered) Alignment.Horizontal.CenterHorizontally
+                    else Alignment.Horizontal.Start
+                ) {
                     NumberImage(
                         context, record.netCalories,
                         height = if (large) 42.dp else 29.dp,
-                        maxWidth = (if (large) 110.dp else size.width - 20.dp - if (art == null) 0.dp else MINI_WIDTH) -
-                            PLATE_SIDE * 2
+                        maxWidth = if (large) 110.dp else size.width - 24.dp - if (centered) 0.dp else MINI_WIDTH
                     )
                     Spacer(modifier = GlanceModifier.height(if (large) 8.dp else 4.dp))
-                    Words(context.getString(words), if (large) 14 else 12, record.netCalories)
+                    Words(context.getString(words), if (large) 14 else 12)
                 }
             }
             if (art == WidgetArt.Size.MINI) {
@@ -220,10 +231,10 @@ class TodayWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Words(text: String, size: Int, net: Int) {
+    private fun Words(text: String, size: Int) {
         Text(
             text = text,
-            style = TextStyle(color = netColor(net), fontSize = size.sp, fontWeight = FontWeight.Medium),
+            style = TextStyle(color = OnField, fontSize = size.sp, fontWeight = FontWeight.Medium),
             maxLines = 1
         )
     }
@@ -237,7 +248,7 @@ class TodayWidget : GlanceAppWidget() {
         Image(
             provider = ImageProvider(bitmap),
             contentDescription = text,
-            colorFilter = ColorFilter.tint(netColor(net)),
+            colorFilter = ColorFilter.tint(OnField),
             modifier = GlanceModifier.size(natural * fit, height * fit)
         )
     }
@@ -270,12 +281,6 @@ class TodayWidget : GlanceAppWidget() {
         }
     }
 
-    /** 앱 목록과 같은 글자색. 민트·코랄 면에 묻히지 않게 [plate] 위에만 쓴다 */
-    private fun netColor(net: Int) = if (net <= 0) DeficitText else SurplusText
-
-    private fun GlanceModifier.plate(horizontal: Dp) =
-        background(PlateColor).cornerRadius(12.dp).padding(horizontal = horizontal, vertical = 5.dp)
-
     private fun sideText(net: Int) = if (net <= 0) R.string.net_side_burned else R.string.net_side_eaten
 
     private fun isLarge(size: DpSize) = size.width >= 250.dp && size.height >= 110.dp
@@ -299,7 +304,6 @@ class TodayWidget : GlanceAppWidget() {
         private val WITH_SCALE = 130.dp
         private val FULL_WORDS = 184.dp
 
-        private val PLATE_SIDE = 8.dp
         private val MINI_WIDTH = 54.dp
 
         /** 네 칸 크기에서 숫자와 글자가 쓰는 폭 */
@@ -316,9 +320,6 @@ class TodayWidget : GlanceAppWidget() {
          */
         private val IdleColor = ColorProvider(R.color.widget_idle)
         private val OnIdle = ColorProvider(R.color.widget_on_idle)
-        private val PlateColor = ColorProvider(R.color.widget_plate)
-        private val DeficitText = ColorProvider(R.color.widget_deficit)
-        private val SurplusText = ColorProvider(R.color.widget_surplus)
         private val DeficitField = ColorProvider(R.color.widget_field_deficit)
         private val SurplusField = ColorProvider(R.color.widget_field_surplus)
         private val OnField = ColorProvider(R.color.widget_on_field)
