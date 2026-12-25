@@ -383,11 +383,11 @@ fun DnDestructiveRow(label: String, onClick: () -> Unit, modifier: Modifier = Mo
 }
 
 /**
- * 입력 폼 시트. 상단 라운드 28, 제목 줄(오른쪽 "닫기"), 본문 스크롤, 하단 고정 CTA 56dp.
+ * 입력 폼 시트. 상단 라운드 28, 제목 줄, 본문 스크롤, 하단 고정 CTA 56dp.
  * 키보드가 올라오면 전체가 밀려 CTA가 가려지지 않는다(imePadding).
  *
  * @param dismissible false면(필수 단계) 바깥 터치·스와이프·뒤로가기로 닫히지 않고 "닫기"도 없다
- * @param swipeDismissible false면 아래로 쓸어 내리거나 스크림을 눌러도 닫히지 않는다. "닫기"·뒤로가기로만
+ * @param swipeDismissible false면 아래로 쓸어 내리거나 스크림을 눌러도 닫히지 않는다. 뒤로가기로만
  *   닫힌다 (적던 내용이 스와이프로 날아가지 않게). 뒤로가기는 키보드가 떠 있으면 키보드만 내린다
  * @param destructiveLabel 있으면 CTA 위, 구분선 아래에 빨간 글자 행
  * @param pinned 있으면 제목 아래에 고정되어 본문을 내려도 계속 보인다 (미리보기의 저울)
@@ -461,11 +461,6 @@ fun DnFormSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-                if (dismissible) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.dialog_close), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

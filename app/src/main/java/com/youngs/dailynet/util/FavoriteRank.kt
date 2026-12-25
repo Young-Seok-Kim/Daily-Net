@@ -102,6 +102,13 @@ object FavoriteRank {
     fun appendAll(current: String, items: List<String>): String =
         items.fold(current) { acc, item -> append(acc, item) }
 
+    /** [items]와 같은 항목만 뺀다. 고쳐 적은 항목은 남고, 뺄 것이 없으면 글을 그대로 둔다 */
+    fun removeAll(current: String, items: List<String>): String {
+        val existing = splitItems(current)
+        val left = existing.filterNot { e -> items.any { it.trim().equals(e, ignoreCase = true) } }
+        return if (left.size == existing.size) current else left.joinToString(", ")
+    }
+
     /** 입력칸 텍스트를 항목 단위로 나눈다. 쉼표 기준이고 빈 조각은 버린다 */
     fun splitItems(text: String): List<String> =
         text.split(',').map { it.trim() }.filter { it.isNotEmpty() }

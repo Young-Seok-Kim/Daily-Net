@@ -157,7 +157,6 @@ private fun HomeShot(records: List<DailyRecordModel>, total: Int) {
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
             TodayScaleField(records.first())
             TotalSentence(total, if (total == -8339) 34 else 35)
-            LedgerAxisLabels()
             records.forEach {
                 DailyRecordHistoryItem(
                     it, ledgerScale(records), {}, {}, dayColor = weekdayColor(it.date, emptySet(), DnTheme.net)

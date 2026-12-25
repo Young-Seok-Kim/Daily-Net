@@ -102,13 +102,12 @@ fun ExerciseSuggestSheet(
                 )
             }
         }
-        OutlinedTextField(
+        FormField(
             value = state.sport,
             onValueChange = { mainViewModel.updateExerciseSuggestSport(it) },
-            label = { Text(stringResource(R.string.suggest_sport)) },
-            placeholder = { Text(stringResource(R.string.suggest_sport_hint)) },
+            label = stringResource(R.string.suggest_sport),
+            hint = stringResource(R.string.suggest_sport_hint),
             singleLine = true,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
             modifier = Modifier.fillMaxWidth()
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -123,13 +122,12 @@ fun ExerciseSuggestSheet(
             }
         }
 
-        OutlinedTextField(
+        FormField(
             value = state.request,
             onValueChange = { mainViewModel.updateExerciseSuggestRequest(it) },
-            label = { Text(stringResource(R.string.suggest_request)) },
-            placeholder = { Text(stringResource(R.string.suggest_request_hint)) },
+            label = stringResource(R.string.suggest_request),
+            hint = stringResource(R.string.suggest_request_hint),
             maxLines = 3,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
             modifier = Modifier.fillMaxWidth()
         )
 

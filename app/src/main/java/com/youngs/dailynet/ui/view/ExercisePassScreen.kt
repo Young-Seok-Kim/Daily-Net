@@ -429,13 +429,12 @@ private fun PassEditDialog(
             )
         }
 
-        OutlinedTextField(
+        FormField(
             value = name,
             onValueChange = { name = it },
-            label = { Text(stringResource(R.string.pass_name)) },
-            placeholder = { Text(stringResource(R.string.pass_name_hint)) },
+            label = stringResource(R.string.pass_name),
+            hint = stringResource(R.string.pass_name_hint),
             singleLine = true,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -452,25 +451,23 @@ private fun PassEditDialog(
         )
 
         if (isCount) {
-            OutlinedTextField(
+            FormField(
                 value = totalText,
                 onValueChange = { totalText = it.filter { c -> c.isDigit() }.take(4) },
-                label = { Text(stringResource(R.string.pass_total)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                label = stringResource(R.string.pass_total),
+                keyboard = KeyboardType.Number,
                 singleLine = true,
-                shape = RoundedCornerShape(DnDimens.RadiusChip),
                 modifier = Modifier.fillMaxWidth()
             )
         }
         // 키워드는 둘 다 받는다. 횟수권은 차감 기준, 기간제는 "이 이용권으로 운동한 날" 기준
-        OutlinedTextField(
+        FormField(
             value = keyword,
             onValueChange = { keyword = it },
-            label = { Text(stringResource(if (isCount) R.string.pass_keyword else R.string.pass_keyword_period)) },
-            placeholder = { Text(stringResource(R.string.pass_keyword_placeholder)) },
-            supportingText = { Text(stringResource(if (isCount) R.string.pass_keyword_hint else R.string.pass_keyword_period_hint)) },
+            label = stringResource(if (isCount) R.string.pass_keyword else R.string.pass_keyword_period),
+            hint = stringResource(R.string.pass_keyword_placeholder),
+            note = stringResource(if (isCount) R.string.pass_keyword_hint else R.string.pass_keyword_period_hint),
             singleLine = true,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -498,36 +495,3 @@ private fun PassEditDialog(
     }
 }
 
-/** 누르면 날짜 선택 창이 뜨는 읽기 전용 칸. [onClear]가 있으면 끝에 지우기 버튼 */
-@Composable
-internal fun DateField(label: String, value: String, onClick: () -> Unit, onClear: (() -> Unit)? = null) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f)) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = {},
-                label = { Text(label) },
-                readOnly = true,
-                enabled = false,
-                singleLine = true,
-                shape = RoundedCornerShape(DnDimens.RadiusChip),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                    disabledBorderColor = MaterialTheme.colorScheme.outline,
-                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-            // 비활성 입력칸은 터치를 먹지 않아 위에 투명 판을 깔아 누르게 한다
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clickable(onClick = onClick)
-            )
-        }
-        // 지우기는 판 바깥에 둔다. 판 아래 있으면 눌리지 않는다
-        onClear?.let { clear ->
-            TextButton(onClick = clear) { Text(stringResource(R.string.pass_clear_date)) }
-        }
-    }
-}

@@ -25,9 +25,9 @@ fun nextGoalDate(goal: GoalEntity, from: LocalDate): LocalDate? {
 fun remindAt(goal: GoalEntity, day: LocalDate): LocalDateTime =
     day.atStartOfDay().plusMinutes(goal.remindMinutes.toLong())
 
-/** [after]보다 뒤에 오는 가장 빠른 알림 시각. 이미 달성한 날은 건너뛴다. 없으면 null */
+/** [after]보다 뒤에 오는 가장 빠른 알림 시각. 이미 달성·실패를 누른 날은 건너뛴다. 없으면 null */
 fun nextGoalReminder(goals: List<GoalEntity>, after: LocalDateTime): LocalDateTime? =
-    goals.mapNotNull { goal ->
+    goals.filter { it.remind }.mapNotNull { goal ->
         var day = nextGoalDate(goal, after.toLocalDate())
         var found: LocalDateTime? = null
         // 반복 목표는 오늘 시각이 지났거나 미리 달성했으면 다음 번을 본다
@@ -35,7 +35,7 @@ fun nextGoalReminder(goals: List<GoalEntity>, after: LocalDateTime): LocalDateTi
             val d = day ?: return@repeat
             if (found != null) return@repeat
             val at = remindAt(goal, d)
-            if (at.isAfter(after) && !goal.isDone(d.toString())) found = at
+            if (at.isAfter(after) && !goal.isSettled(d.toString())) found = at
             else day = if (goal.isRepeat) nextGoalDate(goal, d.plusDays(1)) else null
         }
         found
@@ -69,7 +69,7 @@ fun reminderToSchedule(
 /** 정확히 [at]에 알릴 목표들 */
 fun goalsDueAt(goals: List<GoalEntity>, at: LocalDateTime): List<GoalEntity> {
     val day = at.toLocalDate()
-    return goalsOn(goals, day).filter { remindAt(it, day) == at && !it.isDone(day.toString()) }
+    return goalsOn(goals, day).filter { it.remind && remindAt(it, day) == at && !it.isSettled(day.toString()) }
 }
 
 /** 다음 번을 찾을 때 건너뛰어 볼 횟수. 앞으로의 날을 이만큼 미리 달성해 두는 일은 없다 */

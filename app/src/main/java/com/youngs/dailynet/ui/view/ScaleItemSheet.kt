@@ -72,11 +72,12 @@ internal fun DailyRecordModel.typedIn(field: String): String = when (field) {
 }
 
 /**
- * 홈 저울에서 블록 하나를 누르면 뜨는 내역. 끼니면 메뉴와 탄단지, 운동이면 종목, 기초대사면 뜻을 보여준다.
+ * 홈이나 정산 화면의 저울에서 블록 하나를 누르면 뜨는 내역. 끼니면 메뉴와 탄단지, 운동이면 종목, 기초대사면 뜻을 보여준다.
  * 직접 적은 칸이면 여기서 글을 고쳐 다시 분석할 수 있다. kcal만 고치는 것은 [onOpenDay]로 가는 하루 상세에서 한다.
  *
  * @param busy 다시 분석하는 중. 끝날 때까지 닫히지 않는다
  * @param favorites 고치는 동안 아래에 띄울 추천 (그 칸의 순서로 정렬된 것)
+ * @param onOpenDay 하루 상세로 간다. 이미 그 화면이면 null이고, 단추를 두지 않는다
  * @param onReanalyze (칸 이름, 고친 글). 성공하면 [record]가 새 결과로 바뀌어 들어온다
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -87,7 +88,7 @@ internal fun ScaleItemSheet(
     busy: Boolean,
     favorites: List<FavoriteItemEntity>,
     onReanalyze: (field: String, text: String) -> Unit,
-    onOpenDay: () -> Unit,
+    onOpenDay: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     val field = kind.inputField()
@@ -213,13 +214,15 @@ internal fun ScaleItemSheet(
                         ) {
                             Text(stringResource(R.string.scale_item_edit), style = MaterialTheme.typography.titleSmall)
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
-                    SheetButton(
-                        label = stringResource(R.string.scale_item_open_day),
-                        onClick = onOpenDay,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (onOpenDay != null) {
+                        if (field != null) Spacer(modifier = Modifier.height(8.dp))
+                        SheetButton(
+                            label = stringResource(R.string.scale_item_open_day),
+                            onClick = onOpenDay,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
         }

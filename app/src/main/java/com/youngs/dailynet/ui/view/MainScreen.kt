@@ -3,9 +3,9 @@ package com.youngs.dailynet.ui.view
 import com.youngs.dailynet.ui.theme.number
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -216,6 +217,8 @@ fun MainScreen(
     /** 운동 이용권 화면 */
     onNavigateToPasses: () -> Unit = {},
     onNavigateToGoals: () -> Unit = {},
+    /** 새 목표 시트를 바로 연다 */
+    onAddGoal: () -> Unit = {},
 ) {
     val passUsages by mainViewModel.passUsages.collectAsState()
     val goals by mainViewModel.goals.collectAsState()
@@ -233,9 +236,14 @@ fun MainScreen(
 
     val listState = mainViewModel.mainListState
 
-    // 저울에 올릴 하루: 분석을 마친 가장 최근 기록. 오늘을 정산하기 전이면 어제가 보인다
-    val latest = remember(dailyRecords) { dailyRecords.firstOrNull { it.hasNutritionData || it.netCalories != 0 } }
-    val fieldColor = DnTheme.net.field(latest?.netCalories ?: 0)
+    // 저울에 올릴 하루: 오늘. 아직 분석하지 않았으면 null이고 빈 저울이 보인다.
+    // 표시 기간 설정으로 오늘이 목록에서 빠져도 여기는 오늘을 보여준다
+    val today = rememberToday()
+    val allRecords by mainViewModel.allDailyRecord.collectAsState()
+    val todayRecord = remember(allRecords, today) {
+        allRecords.firstOrNull { it.date == today && (it.hasNutritionData || it.netCalories != 0) }
+    }
+    val fieldColor = DnTheme.net.field(todayRecord?.netCalories ?: 0)
     // 목록 막대의 배율. 하루 이상치가 나머지를 눕히지 않게 90퍼센타일로 잡는다
     val barScale = remember(dailyRecords) { ledgerScale(dailyRecords) }
 
@@ -290,7 +298,7 @@ fun MainScreen(
     // (스크롤 페이징이 먼저 돌아 전체 로드를 건너뛰던 경쟁 상태를 방지)
 
     openedItem?.let { kind ->
-        if (latest != null) {
+        if (todayRecord != null) {
             val field = kind.inputField()
             val favorites by (if (kind == ScaleKind.WORKOUT) mainViewModel.favoriteExercises else mainViewModel.favoriteMeals)
                 .collectAsState()
@@ -309,7 +317,7 @@ fun MainScreen(
                 }
             }
             ScaleItemSheet(
-                record = latest,
+                record = todayRecord,
                 kind = kind,
                 busy = starting || analyzing,
                 favorites = remember(favorites, field) {
@@ -319,7 +327,7 @@ fun MainScreen(
                     if (sheetActivity != null) {
                         starting = true
                         touched = true
-                        val job = mainViewModel.reanalyzeWith(sheetActivity, latest.date, name, text)
+                        val job = mainViewModel.reanalyzeWith(sheetActivity, todayRecord.date, name, text)
                         sheetScope.launch {
                             job.join()
                             starting = false
@@ -328,7 +336,7 @@ fun MainScreen(
                 },
                 onOpenDay = {
                     close()
-                    onNavigateToDetail(latest.date)
+                    onNavigateToDetail(todayRecord.date)
                 },
                 onDismiss = ::close
             )
@@ -441,7 +449,7 @@ fun MainScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = latest?.let { fullDayText(it.date) } ?: "DailyNet",
+                            text = fullDayText(today),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -494,8 +502,10 @@ fun MainScreen(
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 item {
-                    TodayScaleField(latest, onItemClick = { openedItem = it })
-                    if (dailyRecords.isNotEmpty()) TotalSentence(totalCalories, dailyRecords.size)
+                    TodayScaleField(todayRecord, onItemClick = { openedItem = it })
+                    if (dailyRecords.isNotEmpty()) {
+                        TotalSentence(totalCalories, dailyRecords.size, onAddGoal = onAddGoal)
+                    }
                     // 쓸 수 있는 운동 이용권이 있으면 남은 양을 한 줄로. 없으면 아무것도 안 그린다
                     PassSummaryRow(
                         usages = passUsages,
@@ -525,7 +535,6 @@ fun MainScreen(
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp)
                         )
                     }
-                    if (dailyRecords.isNotEmpty()) LedgerAxisLabels()
                 }
 
                 itemsIndexed(
@@ -1010,30 +1019,12 @@ private fun BodyInfoFields(
         )
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = birthDate,
-            onValueChange = {},
-            label = { Text(stringResource(R.string.birth_date)) },
-            placeholder = { Text(stringResource(R.string.birth_date_pick)) },
-            enabled = false,
-            singleLine = true,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-        // 비활성 입력칸은 터치를 먹지 않아 위에 투명 판을 깔아 누르게 한다
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable { pickingBirthDate = true }
-        )
-    }
+    DateField(
+        label = stringResource(R.string.birth_date),
+        value = birthDate,
+        hint = stringResource(R.string.birth_date_pick),
+        onClick = { pickingBirthDate = true }
+    )
 
     if (pickingBirthDate) {
         DnDatePickerDialog(
@@ -1046,25 +1037,23 @@ private fun BodyInfoFields(
         )
     }
 
-    OutlinedTextField(
+    FormField(
         value = heightText,
         onValueChange = onHeight,
-        label = { Text(stringResource(R.string.height_label)) },
-        placeholder = { Text(stringResource(R.string.height_placeholder)) },
+        label = stringResource(R.string.height_label),
+        hint = stringResource(R.string.height_placeholder),
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(DnDimens.RadiusChip),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboard = KeyboardType.Decimal,
         singleLine = true
     )
 
-    OutlinedTextField(
+    FormField(
         value = weightText,
         onValueChange = onWeight,
-        label = { Text(stringResource(R.string.start_weight_label)) },
-        placeholder = { Text(stringResource(R.string.start_weight_placeholder)) },
+        label = stringResource(R.string.start_weight_label),
+        hint = stringResource(R.string.start_weight_placeholder),
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(DnDimens.RadiusChip),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboard = KeyboardType.Decimal,
         singleLine = true
     )
     Text(
@@ -1169,8 +1158,28 @@ internal fun fullDayText(dateString: String): String {
     }
 }
 
+/** 오늘 날짜(yyyy-MM-dd). 화면을 켜 둔 채 자정을 넘기거나 다음 날 다시 열어도 바뀐다 */
+@Composable
+private fun rememberToday(): String {
+    var today by remember { mutableStateOf(java.time.LocalDate.now()) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        // 화면으로 돌아올 때마다 다시 보고, 보고 있는 동안은 자정까지 기다렸다 바꾼다
+        owner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                today = java.time.LocalDate.now()
+                val midnight = today.plusDays(1).atStartOfDay()
+                kotlinx.coroutines.delay(
+                    java.time.Duration.between(java.time.LocalDateTime.now(), midnight).toMillis().coerceAtLeast(0) + 500
+                )
+            }
+        }
+    }
+    return today.toString()
+}
+
 /**
- * 화면 맨 위 결과 면. 가장 최근 정산을 "333 kcal 더 썼어요"와 블록 저울로 보여준다.
+ * 화면 맨 위 결과 면. 오늘 정산을 "333 kcal 더 썼어요"와 블록 저울로 보여준다.
  * 바탕색이 결과를 말한다 — 더 쓴 날은 민트, 더 먹은 날은 코랄.
  */
 @Composable
@@ -1190,7 +1199,10 @@ internal fun TodayScaleField(record: DailyRecordModel?, onItemClick: ((ScaleKind
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
             )
         } else {
-            NetStatement(net = record.netCalories, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+            NetStatement(
+                net = record.netCalories, plain = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            )
         }
         val items = remember(record) { record?.let(::scaleItemsOf).orEmpty() }
         // 집계값이 없는 옛 기록(b24 이전)은 올릴 것이 없다. 빈 저울을 그리면 0kcal로 읽힌다
@@ -1241,26 +1253,45 @@ internal fun HomeBottomBar(onRecord: () -> Unit, side: @Composable () -> Unit) {
     }
 }
 
-/** 누적 결산 한 문장과 체중 환산 (7700kcal = 1kg) */
+/**
+ * 누적 결산 한 문장과 체중 환산 (7700kcal = 1kg)
+ * @param onAddGoal 오른쪽의 작은 "목표 추가". null이면 두지 않는다
+ */
 @Composable
-internal fun TotalSentence(total: Int, days: Int) {
-    Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
-        Text(
-            text = stringResource(
-                if (total <= 0) R.string.home_total_burned else R.string.home_total_eaten,
-                days, formatKcal(kotlin.math.abs(total))
-            ),
-            style = MaterialTheme.typography.titleMedium.tabular(),
-            color = DnTheme.net.of(total)
-        )
-        Text(
-            text = stringResource(
-                R.string.home_total_weight,
-                String.format(Locale.getDefault(), "%.1f", kotlin.math.abs(total) / 7700f)
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+internal fun TotalSentence(total: Int, days: Int, onAddGoal: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier.padding(start = 20.dp, end = if (onAddGoal == null) 20.dp else 8.dp, top = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(
+                    if (total <= 0) R.string.home_total_burned else R.string.home_total_eaten,
+                    days, formatKcal(kotlin.math.abs(total))
+                ),
+                style = MaterialTheme.typography.titleMedium.tabular(),
+                color = DnTheme.net.of(total)
+            )
+            Text(
+                text = stringResource(
+                    R.string.home_total_weight,
+                    String.format(Locale.getDefault(), "%.1f", kotlin.math.abs(total) / 7700f)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (onAddGoal != null) {
+            TextButton(
+                onClick = onAddGoal,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = DnTheme.net.deficit)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.goal_add), style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
@@ -1287,34 +1318,6 @@ internal fun ledgerScale(records: List<DailyRecordModel>): Int {
     val sorted = records.map { kotlin.math.abs(it.netCalories) }.sorted()
     if (sorted.isEmpty()) return DAILY_GOAL_KCAL
     return sorted[(sorted.size * 9 / 10).coerceAtMost(sorted.lastIndex)].coerceAtLeast(DAILY_GOAL_KCAL)
-}
-
-/** 가운데 선 위의 "더 먹음 | 더 씀". 목록 맨 위에 한 번만 둔다 */
-@Composable
-internal fun LedgerAxisLabels() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 14.dp)
-            .clearAndSetSemantics { }
-    ) {
-        // 왼쪽 말은 날짜 칸까지 넘어가도 된다
-        Row(modifier = Modifier.weight(1f)) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val axis = LEDGER_DATE_WIDTH + (maxWidth - LEDGER_DATE_WIDTH - LEDGER_KCAL_WIDTH) * LEDGER_AXIS
-                val style = MaterialTheme.typography.labelSmall
-                val color = MaterialTheme.colorScheme.onSurfaceVariant
-                Text(
-                    stringResource(R.string.net_side_eaten), style = style, color = color,
-                    textAlign = TextAlign.End, modifier = Modifier.width(axis - 8.dp)
-                )
-                Text(
-                    stringResource(R.string.net_side_burned), style = style, color = color,
-                    modifier = Modifier.padding(start = axis + 8.dp)
-                )
-            }
-        }
-    }
 }
 
 /**

@@ -24,7 +24,13 @@ data class GoalEntity(
     val remindMinutes: Int = DEFAULT_REMIND_MINUTES,
     /** 달성한 날짜들(yyyy-MM-dd), 쉼표로. 반복 목표는 날마다 따로 누른다 */
     val doneDates: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** 식단 목표의 끼니(breakfast·lunch·dinner·snack). 비었으면 달성을 눌러도 입력칸에 적지 않는다 */
+    val meal: String = "",
+    /** 못 지켰다고 누른 날짜들(yyyy-MM-dd), 쉼표로. [doneDates]와 겹치지 않는다 */
+    val failedDates: String = "",
+    /** 정한 시각에 알릴지. 꺼도 [remindMinutes]는 남겨 다시 켤 때 쓴다 */
+    val remind: Boolean = true
 ) {
     val isRepeat: Boolean get() = weekdays.isNotBlank()
 
@@ -36,10 +42,27 @@ data class GoalEntity(
 
     fun isDone(day: String): Boolean = day in doneSet
 
-    fun withDone(day: String, done: Boolean): GoalEntity {
-        val next = if (done) doneSet + day else doneSet - day
-        return copy(doneDates = next.sorted().joinToString(","))
-    }
+    private val failedSet: Set<String>
+        get() = failedDates.split(',').filter { it.isNotBlank() }.toSet()
+
+    fun isFailed(day: String): Boolean = day in failedSet
+
+    /** 달성이든 실패든 이 날 결과를 눌렀는지. 눌렀으면 더 알리지 않는다 */
+    fun isSettled(day: String): Boolean = isDone(day) || isFailed(day)
+
+    fun withDone(day: String, done: Boolean): GoalEntity = copy(
+        doneDates = (if (done) doneSet + day else doneSet - day).sorted().joinToString(","),
+        failedDates = if (done) (failedSet - day).sorted().joinToString(",") else failedDates
+    )
+
+    fun withFailed(day: String, failed: Boolean): GoalEntity = copy(
+        failedDates = (if (failed) failedSet + day else failedSet - day).sorted().joinToString(","),
+        doneDates = if (failed) (doneSet - day).sorted().joinToString(",") else doneDates
+    )
+
+    /** 달성하면 글이 들어갈 정산 입력칸. 끼니를 안 고른 식단 목표는 null */
+    val inputField: String?
+        get() = if (kind == KIND_MEAL) meal.takeIf { it in MEALS } else "exercise"
 
     /** 이 날이 목표가 걸린 날인지 */
     fun occursOn(day: LocalDate): Boolean {
@@ -56,12 +79,16 @@ data class GoalEntity(
         "weekdays" to weekdays,
         "remindMinutes" to remindMinutes,
         "doneDates" to doneDates,
-        "createdAt" to createdAt
+        "createdAt" to createdAt,
+        "meal" to meal,
+        "failedDates" to failedDates,
+        "remind" to remind
     )
 
     companion object {
         const val KIND_EXERCISE = "exercise"
         const val KIND_MEAL = "meal"
+        val MEALS = listOf("breakfast", "lunch", "dinner", "snack")
         const val DEFAULT_REMIND_MINUTES = 8 * 60
 
         /** 목표 글의 길이 상한. 추천받은 운동 여러 개가 한 목표에 들어간다 */
@@ -83,7 +110,10 @@ data class GoalEntity(
                 remindMinutes = ((map["remindMinutes"] as? Number)?.toInt() ?: DEFAULT_REMIND_MINUTES)
                     .coerceIn(0, 24 * 60 - 1),
                 doneDates = (map["doneDates"] as? String).orEmpty(),
-                createdAt = (map["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                createdAt = (map["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis(),
+                meal = (map["meal"] as? String).orEmpty(),
+                failedDates = (map["failedDates"] as? String).orEmpty(),
+                remind = map["remind"] as? Boolean ?: true
             )
         }
     }

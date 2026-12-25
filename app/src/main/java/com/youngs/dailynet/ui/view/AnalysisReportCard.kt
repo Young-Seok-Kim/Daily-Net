@@ -69,7 +69,9 @@ fun AnalysisReport(
     /** 분석이 막 끝났는지. 저울에 하나씩 올리는 연출을 한 번 보여준다 */
     playScale: Boolean = false,
     /** "더 하면 / 더 먹으면" 미리보기를 연다. null이면 단추를 두지 않는다 */
-    onPreview: (() -> Unit)? = null
+    onPreview: (() -> Unit)? = null,
+    /** 저울의 블록을 눌렀을 때. null이면 누를 수 없다 */
+    onScaleItemClick: ((ScaleKind) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -95,7 +97,7 @@ fun AnalysisReport(
             }
         }
 
-        SummaryScaleCard(detail = detail, play = playScale, onPreview = onPreview)
+        SummaryScaleCard(detail = detail, play = playScale, onPreview = onPreview, onItemClick = onScaleItemClick)
 
         MealCard(
             title = stringResource(R.string.report_breakfast),
@@ -443,14 +445,12 @@ fun EditKcalDialog(
         primaryEnabled = valid,
         onPrimary = { parsed?.let(onConfirm) }
     ) {
-        OutlinedTextField(
+        FormField(
             value = text,
             onValueChange = { text = it.filter { ch -> ch.isDigit() } },
-            label = { Text(stringResource(R.string.edit_kcal_label)) },
+            label = stringResource(R.string.edit_kcal_label),
             singleLine = true,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            textStyle = MaterialTheme.typography.bodyLarge.tabular(),
+            keyboard = KeyboardType.Number,
             modifier = Modifier.fillMaxWidth()
         )
     }

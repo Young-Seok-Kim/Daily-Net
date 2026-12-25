@@ -149,35 +149,42 @@ fun netFullText(net: Int): String =
 fun NetStatement(
     net: Int,
     modifier: Modifier = Modifier,
-    /** 민트·코랄 결과 면 위인지. 면 위에서는 같은 계열 글자가 묻혀 말을 색 띠에 담는다 */
+    /** 민트·코랄 결과 면 위인지. 면 위에서는 같은 계열 글자가 묻혀 흰 판을 깐다 */
     onField: Boolean = true,
+    /** 메인 맨 위 전용. 저울과 바탕색이 이미 결과를 말하므로 판도 색도 없이 적는다 */
+    plain: Boolean = false,
     numberSize: TextUnit = 64.sp
 ) {
-    val colors = DnTheme.net
-    val color = if (onField) colors.onField else colors.of(net)
-    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = formatKcal(abs(net)),
-            style = TextStyle(fontSize = numberSize, lineHeight = numberSize * 1.08f).number(),
-            color = color,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline()
-        )
-        Text(
-            text = stringResource(if (net <= 0) R.string.net_words_burned else R.string.net_words_eaten),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (onField) MaterialTheme.colorScheme.surface else color,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline().then(
-                if (onField) Modifier
-                    .background(colors.of(net), RoundedCornerShape(DnDimens.RadiusChip))
-                    .padding(horizontal = 10.dp, vertical = 3.dp)
-                else Modifier
+    val color = if (plain) DnTheme.net.onField else DnTheme.net.of(net)
+    Box(modifier = modifier) {
+        FlowRow(
+            modifier = if (onField && !plain) Modifier.netPlate() else Modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = formatKcal(abs(net)),
+                style = TextStyle(fontSize = numberSize, lineHeight = numberSize * 1.08f).number(),
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline()
             )
-        )
+            Text(
+                text = stringResource(if (net <= 0) R.string.net_words_burned else R.string.net_words_eaten),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline()
+            )
+        }
     }
 }
+
+/** 결과 면 위에서 "더 씀·더 먹음"을 목록과 같은 색으로 적으려고 까는 판 */
+@Composable
+internal fun Modifier.netPlate(): Modifier = this
+    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(DnDimens.RadiusTile))
+    .padding(horizontal = 14.dp, vertical = 4.dp)
 
 /** 목록·띠에 쓰는 짧은 표기. "1,378 더 씀". 색도 더 썼는지 더 먹었는지를 따른다 */
 @Composable

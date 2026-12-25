@@ -8,28 +8,50 @@
   (앱 패키지의 리소스라 런처에서도 풀린다. 라이트·다크는 values-night 가 처리한다).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:background="@drawable/widget_preview_background"
     android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="8dp">
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp">
 
-    <!-- 기본 크기가 2x1이므로 미리보기도 그 레이아웃(큰 숫자 + 설명)에 맞춘다 -->
-    <TextView
+    <!-- 기본 크기가 2x1이므로 미리보기도 그 레이아웃(숫자 + 방향 + 작은 저울)에 맞춘다 -->
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="420"
-        android:textColor="@color/widget_deficit"
-        android:textSize="24sp"
-        android:textStyle="bold" />
+        android:background="@drawable/widget_preview_plate"
+        android:orientation="vertical"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="5dp">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/net_words_burned"
-        android:textColor="@color/widget_sub_text"
-        android:textSize="11sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/barlow_condensed_digits"
+            android:includeFontPadding="false"
+            android:text="333"
+            android:textColor="@color/widget_deficit"
+            android:textSize="32sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="@string/net_side_burned"
+            android:textColor="@color/widget_deficit"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageView
+        android:layout_width="54dp"
+        android:layout_height="44dp"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_preview_scale" />
 
 </LinearLayout>

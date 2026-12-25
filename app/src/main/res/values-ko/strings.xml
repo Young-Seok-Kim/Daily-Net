@@ -229,7 +229,6 @@
     <string name="pass_delete">이용권 삭제</string>
     <string name="pass_delete_confirm">기록은 그대로 남습니다.</string>
     <string name="pass_delete_title">이용권을 삭제할까요?</string>
-    <string name="dialog_close">닫기</string>
     <string name="birth_date_pick">눌러서 선택</string>
     <string name="toast_pass_save_failed">이용권을 저장하지 못했어요. 다시 시도해 주세요.</string>
     <!-- 이용권 캘린더 일정 (구글 캘린더 연동이 켜져 있을 때) -->
@@ -459,7 +458,6 @@
     <!-- 입력 즐겨찾기 (칸 아래 칩 줄 + 더보기 시트) -->
     <string name="fav_more">더보기</string>
     <string name="fav_sheet_title">%1$s 즐겨찾기</string>
-    <string name="fav_done">완료</string>
     <string name="fav_search_hint">검색 또는 새 항목 입력</string>
     <string name="fav_tab_this_field">%1$s에 자주</string>
     <string name="fav_tab_all_meals">전체 식사</string>
@@ -646,8 +644,12 @@
     <string name="goal_date">날짜</string>
     <string name="goal_start_date">시작일</string>
     <string name="goal_time">알림 시각</string>
+    <string name="goal_remind">알림 받기</string>
+    <string name="goal_remind_off">알림 없음</string>
     <string name="goal_every_week">매주 %1$s</string>
     <string name="goal_done">달성</string>
+    <string name="goal_failed">실패</string>
+    <string name="goal_meal_hint">끼니를 고르면 달성했을 때 그 칸에 자동으로 적혀요. \"저녁 가볍게\" 같은 다짐은 고르지 마세요.</string>
     <string name="goal_today">오늘 목표</string>
     <string name="goal_next">다음 목표</string>
     <string name="goal_delete">목표 삭제</string>
