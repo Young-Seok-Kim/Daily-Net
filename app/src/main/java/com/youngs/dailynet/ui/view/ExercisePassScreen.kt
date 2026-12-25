@@ -242,7 +242,9 @@ private fun PassCard(
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp)),
             color = if (dim) MaterialTheme.colorScheme.outline else net.mint,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            // 기본 막대가 오른쪽 끝에 찍는 점은 뜻이 없어 그리지 않는다
+            drawStopIndicator = {}
         )
 
         if (pass.isCount) {
