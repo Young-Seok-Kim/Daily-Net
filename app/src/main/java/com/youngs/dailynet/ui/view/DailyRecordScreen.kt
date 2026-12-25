@@ -61,6 +61,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import com.youngs.dailynet.R
+import com.youngs.dailynet.data.model.DailyRecordModel
 import com.youngs.dailynet.data.model.AiScreenTypes
 import com.youngs.dailynet.ui.theme.DnDimens
 import com.youngs.dailynet.ui.theme.DnTheme
@@ -521,6 +522,32 @@ fun DailyRecordScreen(
         )
     }
 
+    // ── 저울에서 누른 블록 ──
+    // 누른 순간의 기록을 같이 들고 있는다. 고친 글은 분석을 맡길 때 입력칸(uiState)에 바로 들어가므로,
+    // 분석이 실패해도 시트가 성공한 것으로 알지 않게 저장되기 전까지는 이 기록을 보여준다
+    var openedItem by remember { mutableStateOf<Pair<ScaleKind, DailyRecordModel>?>(null) }
+    openedItem?.let { (kind, opened) ->
+        val field = kind.inputField()
+        val favorites = if (kind == ScaleKind.WORKOUT) favoriteExercises else favoriteMeals
+        ScaleItemSheet(
+            record = if (recordDirty) opened else uiState,
+            kind = kind,
+            busy = uiState.analyzing,
+            favorites = remember(favorites, field) {
+                if (field == null) emptyList() else FavoriteRank.rankForField(favorites, field)
+            },
+            // 홈의 reanalyzeWith는 기록을 새로 불러와 다른 칸에 적던 글을 지운다. 여기서는 화면의 글 그대로 분석한다
+            onReanalyze = { name, text ->
+                if (activity != null) {
+                    mainViewModel.updateField(name, text)
+                    mainViewModel.checkAndAnalyze(activity)
+                }
+            },
+            onOpenDay = null,
+            onDismiss = { openedItem = null }
+        )
+    }
+
     // 리포트에서 누른 항목. 있으면 kcal 수정 창이 뜬다
     var editTarget by remember { mutableStateOf<ReportEditTarget?>(null) }
 
@@ -784,10 +811,18 @@ fun DailyRecordScreen(
                     .verticalScroll(scrollState)
                     .padding(bottom = 16.dp)
             ) {
+                // 목표 실패를 누르면 커서를 둘 칸. 같은 칸을 또 눌러도 다시 가게 번호를 같이 든다
+                var focusTarget by remember(uiState.date) { mutableStateOf<Pair<String, Int>?>(null) }
                 GoalCheckList(
                     goals = goals,
                     date = uiState.date,
-                    onToggle = { goal, done -> mainViewModel.saveGoal(goal.withDone(uiState.date, done)) },
+                    onDone = { goal, done -> mainViewModel.setGoalDone(goal, uiState.date, done) },
+                    onFail = { goal, failed ->
+                        mainViewModel.setGoalFailed(goal, uiState.date, failed)
+                        // 대신 무엇을 했는지 바로 적게 그 칸으로 보낸다
+                        val field = goal.inputField
+                        if (failed && field != null) focusTarget = field to (focusTarget?.second ?: 0) + 1
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
                 )
                 BodyNumbersRow(
@@ -830,6 +865,7 @@ fun DailyRecordScreen(
                         },
                         hint = stringResource(category.hintRes),
                         enabled = !isReadOnly,
+                        focusSignal = focusTarget?.takeIf { it.first == category.fieldName }?.second ?: 0,
                         // 식사 항목에만 카메라를 붙인다. 운동·비고는 사진으로 알아낼 수 없다.
                         action = {
                             if (!isReadOnly && category.fieldName in MEAL_PHOTO_FIELDS) {
@@ -949,7 +985,13 @@ fun DailyRecordScreen(
                                 editable = !uiState.analyzing,
                                 onEditItem = { editTarget = it },
                                 playScale = justFinishedAnalysis,
-                                onPreview = { showNetPreview = true }
+                                onPreview = { showNetPreview = true },
+                                // 사진을 읽는 동안은 아래 분석 단추처럼 막는다
+                                onScaleItemClick = if (isReadOnly || uiState.analyzing || photoProcessingField != null) {
+                                    null
+                                } else {
+                                    { openedItem = it to uiState }
+                                }
                             )
                         } else {
                             LegacyReport(text = uiState.analysisResult)

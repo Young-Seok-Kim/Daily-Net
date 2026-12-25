@@ -184,12 +184,12 @@ fun SettingsScreen(
                 showCalendarTitleDialog = false
             }
         ) {
-            OutlinedTextField(
+            FormField(
+                label = null,
                 value = draft,
                 onValueChange = { draft = it },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                placeholder = { Text(stringResource(R.string.calendar_title_dialog_hint)) },
+                hint = stringResource(R.string.calendar_title_dialog_hint),
                 modifier = Modifier.fillMaxWidth()
             )
         }

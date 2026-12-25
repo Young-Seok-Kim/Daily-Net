@@ -397,7 +397,7 @@ class MainViewModel @Inject constructor(
     private fun observeTodayRecordForWidget() = viewModelScope.launch {
         dailyRecordDao.getAllDailyRecordRoomFlow()
             .map { records ->
-                // [today]는 ViewModel이 만들어질 때 고정되므로 여기서 다시 구한다.
+                // 날짜가 바뀐 뒤에도 맞게 여기서 다시 구한다.
                 // 앱을 켜둔 채 자정을 넘겨도 위젯은 그날 값을 따라가야 한다.
                 val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
                 records.firstOrNull { it.date == currentDate }
@@ -974,7 +974,8 @@ class MainViewModel @Inject constructor(
         get() = auth.currentUser?.uid
 
 
-    private val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    /** 부를 때마다 구한다. 만들 때 굳혀 두면 앱을 켠 채 자정을 넘겼을 때 어제가 오늘로 남는다 */
+    private val today: String get() = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
     /** 화면에서 "오늘 날짜인지" 판별할 수 있도록 노출 */
     val todayDate: String get() = today
@@ -1514,6 +1515,29 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /** 정산 화면에서 달성을 눌렀다. 목표 글을 그 입력칸에 넣고, 풀면 넣은 것만 뺀다 */
+    fun setGoalDone(goal: GoalEntity, date: String, done: Boolean) {
+        saveGoal(goal.withDone(date, done))
+        fillFromGoal(goal, date, done)
+    }
+
+    /** 정산 화면에서 실패를 눌렀다. 달성으로 넣어 둔 글이 있으면 뺀다 */
+    fun setGoalFailed(goal: GoalEntity, date: String, failed: Boolean) {
+        saveGoal(goal.withFailed(date, failed))
+        if (failed && goal.isDone(date)) fillFromGoal(goal, date, false)
+    }
+
+    private fun fillFromGoal(goal: GoalEntity, date: String, add: Boolean) {
+        val field = goal.inputField ?: return
+        if (_uiState.value.date != date || _uiState.value.analyzing) return
+        val items = FavoriteRank.splitItems(goal.text)
+        val current = fieldText(field)
+        updateField(
+            field,
+            if (add) FavoriteRank.appendAll(current, items) else FavoriteRank.removeAll(current, items)
+        )
+    }
+
     fun deleteGoal(id: String) {
         viewModelScope.launch {
             try {
@@ -1616,6 +1640,11 @@ class MainViewModel @Inject constructor(
                     finalized = false,
                     analyzing = false
                 )
+                // 달성은 바로 저장되지만 적은 글은 분석해야 저장된다. 분석 전에 나갔다 오면
+                // 달성만 남고 칸은 비므로, 이미 달성한 목표의 글을 다시 채운다
+                goalRepository.observe().first()
+                    .filter { it.isDone(targetDate) }
+                    .forEach { fillFromGoal(it, targetDate, true) }
             }
 
             // 방금 불러온 기록이 "수정됨" 판정의 기준점이다 (RecordDirtyCheck)

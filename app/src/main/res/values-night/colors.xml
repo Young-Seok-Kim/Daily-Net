@@ -4,9 +4,17 @@
   Compose 의 DarkNetColors 와 같은 값이다.
 -->
 <resources>
-    <color name="widget_background">#10353F</color>
-    <color name="widget_sub_text">#9FB8B3</color>
-    <color name="widget_accent">#5FE1B0</color>
+    <color name="widget_idle">#10353F</color>
+    <color name="widget_on_idle">#E6F2EE</color>
+    <color name="widget_field_deficit">#17544B</color>
+    <color name="widget_field_surplus">#62301F</color>
+    <!-- 결과 글자와 그 뒤에 까는 판. ui/theme/Color.kt 의 deficit·surplus·surface -->
+    <color name="widget_plate">#10353F</color>
     <color name="widget_deficit">#7BF0C8</color>
     <color name="widget_surplus">#FF8A6B</color>
+    <color name="widget_on_field">#E6F2EE</color>
+    <color name="widget_eat">#E6F2EE</color>
+    <color name="widget_on_eat">#06303F</color>
+    <color name="widget_burn">#5FE1B0</color>
+    <color name="widget_on_burn">#06303F</color>
 </resources>

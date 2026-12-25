@@ -66,6 +66,9 @@ import javax.inject.Inject
  */
 private data class ScreenEntry(val screen: String, val date: String = "")
 
+/** 목표 화면을 새 목표 시트가 열린 채로 띄운다 ([ScreenEntry.date] 자리에 넣는다) */
+private const val GOALS_ADD = "add"
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
@@ -287,7 +290,11 @@ class MainActivity : ComponentActivity() {
                             }
 
                             "goals" -> {
-                                GoalScreen(mainViewModel = mainViewModel, onBack = { goBack() })
+                                GoalScreen(
+                                    mainViewModel = mainViewModel,
+                                    onBack = { goBack() },
+                                    startAdding = current.date == GOALS_ADD
+                                )
                             }
 
                             "passes" -> {
@@ -393,7 +400,8 @@ class MainActivity : ComponentActivity() {
                                         navigateTo(ScreenEntry("period", "${kind.type}:$label"))
                                     },
                                     onNavigateToPasses = { navigateTo(ScreenEntry("passes")) },
-                                    onNavigateToGoals = { navigateTo(ScreenEntry("goals")) }
+                                    onNavigateToGoals = { navigateTo(ScreenEntry("goals")) },
+                                    onAddGoal = { navigateTo(ScreenEntry("goals", GOALS_ADD)) }
                                 )
                             }
                         }

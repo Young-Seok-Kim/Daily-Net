@@ -38,7 +38,7 @@ import com.youngs.dailynet.data.local.entity.dao.UserProfileDao
         ExercisePassEntity::class,
         GoalEntity::class
     ],
-    version = 19, // 👈 날짜별 목표 goals 추가 (MIGRATION_18_19)
+    version = 21, // 👈 goals에 알림 여부 추가 (MIGRATION_20_21)
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -316,5 +316,23 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
             )
             """.trimIndent()
         )
+    }
+}
+
+/**
+ * 날짜별 목표에 끼니(meal)와 실패 날짜(failedDates)를 둔다.
+ * 컬럼 추가뿐이고 기존 행은 빈 문자열이다(= 끼니 안 고름, 실패 없음).
+ */
+val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE goals ADD COLUMN meal TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE goals ADD COLUMN failedDates TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+/** 목표마다 알림을 받을지(remind). 기존 목표는 지금처럼 알린다. */
+val MIGRATION_20_21 = object : Migration(20, 21) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE goals ADD COLUMN remind INTEGER NOT NULL DEFAULT 1")
     }
 }

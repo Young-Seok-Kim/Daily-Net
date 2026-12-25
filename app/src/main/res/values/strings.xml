@@ -231,7 +231,6 @@
     <string name="pass_delete">Delete pass</string>
     <string name="pass_delete_confirm">Your records stay as they are.</string>
     <string name="pass_delete_title">Delete this pass?</string>
-    <string name="dialog_close">Close</string>
     <string name="birth_date_pick">Tap to pick</string>
     <string name="toast_pass_save_failed">Could not save the pass. Please try again.</string>
     <!-- Pass events in Google Calendar (when calendar sync is on) -->
@@ -461,7 +460,6 @@
     <!-- 입력 즐겨찾기 (칸 아래 칩 줄 + 더보기 시트) -->
     <string name="fav_more">More</string>
     <string name="fav_sheet_title">%1$s favorites</string>
-    <string name="fav_done">Done</string>
     <string name="fav_search_hint">Search or type a new item</string>
     <string name="fav_tab_this_field">Often at %1$s</string>
     <string name="fav_tab_all_meals">All meals</string>
@@ -648,8 +646,12 @@
     <string name="goal_date">Date</string>
     <string name="goal_start_date">Start date</string>
     <string name="goal_time">Reminder time</string>
+    <string name="goal_remind">Remind me</string>
+    <string name="goal_remind_off">No reminder</string>
     <string name="goal_every_week">Every %1$s</string>
     <string name="goal_done">Done</string>
+    <string name="goal_failed">Missed</string>
+    <string name="goal_meal_hint">Pick a meal to fill it in when you check this off. Leave it empty for goals like \"light dinner\".</string>
     <string name="goal_today">Today</string>
     <string name="goal_next">Next goal</string>
     <string name="goal_delete">Delete goal</string>

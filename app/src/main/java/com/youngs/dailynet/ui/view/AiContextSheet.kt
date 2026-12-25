@@ -195,14 +195,13 @@ private fun AiContextFields(
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
-        OutlinedTextField(
+        FormField(
+            label = null,
             value = note,
             // 상한을 넘겨 적으면 그 자리에서 잘린다. 저장할 때가 아니라 적는 동안 막아야
             // 카운터가 200에서 멈춰 있는 걸 보고 사용자가 바로 안다
             onValueChange = { onNote(AiContext.limitNote(it)) },
-            placeholder = { Text(stringResource(R.string.ai_context_note_hint)) },
-            textStyle = MaterialTheme.typography.bodyMedium,
-            shape = RoundedCornerShape(DnDimens.RadiusChip),
+            hint = stringResource(R.string.ai_context_note_hint),
             minLines = 4,
             maxLines = 6,
             modifier = Modifier.fillMaxWidth()

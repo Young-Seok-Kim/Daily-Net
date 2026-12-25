@@ -12,9 +12,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -131,10 +129,16 @@ fun NetScale(
 /**
  * 리포트 맨 위 요약. 결과 색 면 위에 "735 kcal 더 썼어요"와 블록 저울을 두고, 아래에 권장 대비 막대를 둔다.
  * 분석이 막 끝났으면([play]) 카드가 화면에 들어올 때 끼니와 소모를 하나씩 올려 보여준다.
- * 연출 중에 누르면 건너뛰고, 멈춘 뒤 누르면 다시 본다.
+ * 연출 중에 블록을 누르면 건너뛰고, 멈춘 뒤 누르면 홈 저울처럼 그 항목의 내역을 연다([onItemClick]).
  */
 @Composable
-fun SummaryScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Unit)?) {
+fun SummaryScaleCard(
+    detail: AnalysisDetail,
+    play: Boolean,
+    onPreview: (() -> Unit)?,
+    /** 블록을 눌렀을 때. null이면 누를 수 없다 */
+    onItemClick: ((ScaleKind) -> Unit)? = null
+) {
     val story = remember(detail) { NetScaleStory(scaleItemsOf(detail)) }
     // 초가 아니라 비율로 든다. kcal을 고쳐 항목 수가 바뀌어도 끝난 상태가 끝난 상태로 남는다
     val progress = remember { Animatable(1f) }
@@ -184,10 +188,12 @@ fun SummaryScaleCard(detail: AnalysisDetail, play: Boolean, onPreview: (() -> Un
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { visible = it.boundsInWindow().height > it.size.height * 0.6f }
-                    .semantics { contentDescription = label }
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                        scope.launch { if (progress.value < 1f) progress.snapTo(1f) else run() }
+                    .semantics { contentDescription = label },
+                onItemClick = onItemClick?.let { open ->
+                    { kind ->
+                        if (progress.value < 1f) scope.launch { progress.snapTo(1f) } else open(kind)
                     }
+                }
             )
         }
         if (onPreview != null) {

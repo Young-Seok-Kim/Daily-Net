@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 미리보기의 저울. 실제 위젯은 WidgetArt가 기록에 맞춰 그린다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="54dp" android:height="44dp" android:viewportWidth="62" android:viewportHeight="50">
+    <path android:fillColor="@color/widget_on_field" android:pathData="M31,42l5.6,8h-11.2z" />
+    <group android:pivotX="31" android:pivotY="42" android:rotation="3.8">
+        <path android:fillColor="@color/widget_eat" android:pathData="M10.5,12.3h18v28h-18z" />
+        <path android:fillColor="@color/widget_burn" android:pathData="M33.5,6.3h18v34h-18z" />
+        <path android:fillColor="@color/widget_on_field" android:pathData="M6.5,40.2h49v3.5h-49z" />
+    </group>
+</vector>

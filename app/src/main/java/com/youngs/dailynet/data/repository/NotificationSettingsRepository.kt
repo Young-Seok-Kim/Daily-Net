@@ -101,7 +101,7 @@ class NotificationSettingsRepository @Inject constructor(
         }
     }
 
-    /** 알림을 켜 둔 사용자인지. 목표 알림은 기본이 켬이라 목표가 있을 때만 센다 */
+    /** 알림을 켜 둔 사용자인지. 목표 알림은 기본이 켬이라 알릴 목표가 있을 때만 센다 */
     suspend fun wantsNotifications(settings: NotificationSettings): Boolean =
-        settings.dailyReminder || (settings.goalReminder && goalDao.getAll().isNotEmpty())
+        settings.dailyReminder || (settings.goalReminder && goalDao.getAll().any { it.remind })
 }

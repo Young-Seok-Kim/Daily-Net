@@ -278,29 +278,21 @@ fun InbodyEditScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            OutlinedTextField(
+            DateField(
+                label = stringResource(R.string.inbody_date_label),
                 value = dateText,
-                onValueChange = { },
-                label = { Text(stringResource(R.string.inbody_date_label)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { pickingDate = true },
-                enabled = false,
-                colors = OutlinedTextFieldDefaults.colors(
-                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                    disabledBorderColor = MaterialTheme.colorScheme.outline,
-                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                singleLine = true
+                onClick = { pickingDate = true },
+                bleed = 4.dp
             )
 
-            OutlinedTextField(
+            FormField(
                 value = bmrText,
                 onValueChange = { bmrText = it.filter { c -> c.isDigit() } },
-                label = { Text(stringResource(R.string.inbody_bmr_label)) },
+                label = stringResource(R.string.inbody_bmr_label),
                 modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
+                keyboard = KeyboardType.Number,
+                singleLine = true,
+                bleed = 4.dp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumberField(muscleText, { muscleText = it }, R.string.inbody_muscle_label, Modifier.weight(1f))
@@ -443,13 +435,14 @@ private fun NumberField(
     modifier: Modifier,
     integer: Boolean = false
 ) {
-    OutlinedTextField(
+    FormField(
         value = value,
         onValueChange = onChange,
-        label = { Text(stringResource(labelRes)) },
+        label = stringResource(labelRes),
         modifier = modifier,
-        keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal),
-        singleLine = true
+        keyboard = if (integer) KeyboardType.Number else KeyboardType.Decimal,
+        singleLine = true,
+        bleed = 4.dp
     )
 }
 
