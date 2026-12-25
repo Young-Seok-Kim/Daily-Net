@@ -20,6 +20,8 @@
  *     - 사람 수(2 이상)와 먹기·나눔 표현이 함께 있어야 한다
  *     - "혼자·각자·따로·안 나눠" 같은 비공유 표현이 있으면 버린다
  *     - "저녁 중 닭강정만 둘이 먹음"처럼 일부 메뉴만 지칭하면 버린다(끼니 전체를 나누지 않는다)
+ *     - 다만 "점심하고 치킨은 둘이 먹음"처럼 끼니 자체가 다른 메뉴와 나란히 공유 대상으로
+ *       적혔으면 그 끼니(점심)는 전체를 나눈다. 특정 메뉴(치킨)는 모델이 그 항목에만 담는다
  *     - 모델이 이미 sharedBy >= 2를 담았거나 이름에 "(1/2)"·"(60%)"가 이미 붙은 항목은
  *       다시 나누지 않는다 (중복 나눗셈 금지)
  */
@@ -65,6 +67,34 @@ function isMealOnly(text) {
 }
 
 /**
+ * "아침은 거르고 점심은 둘이 먹음"처럼 이어 적은 문장을 연결 어미 뒤에서 나눈다.
+ *
+ * 다만 "점심하고 치킨은 둘이 먹음"의 "하고"는 동사가 아니라 "~와/과" 뜻의 나열 조사다.
+ * 이걸 연결 어미로 잘라 버리면 "점심하" / "치킨은 둘이 먹음"이 되어 점심이 사라진다.
+ * 그래서 끼니 뒤의 "하고"는 자르지 않는다.
+ */
+function splitConnectives(part) {
+    const re = /(?<=[가-힣])(?:고|며|면서|지만|는데)\s+/g;
+    const out = [];
+    let last = 0;
+    let m;
+    while ((m = re.exec(part)) !== null) {
+        const cut = m.index;
+        const before = part.slice(0, cut);
+        if (/고\s*$/.test(m[0]) && before.endsWith("하")) {
+            const stem = before.slice(0, -1);
+            if (/(?:아침|점심|저녁|간식)$/.test(stem)) continue;
+        }
+        const seg = part.slice(last, cut).trim();
+        if (seg) out.push(seg);
+        last = cut + m[0].length;
+    }
+    const tail = part.slice(last).trim();
+    if (tail) out.push(tail);
+    return out;
+}
+
+/**
  * 비고 문장을 절 단위로 나눈다.
  *
  *   - 줄바꿈·문장부호·콤마가 기본 경계다. 다만 "아침, 점심 둘이 먹음"의 콤마는 끼니 목록이라
@@ -95,7 +125,7 @@ function splitClauses(remark) {
         }
 
         for (const part of merged) {
-            for (const sub of part.split(/(?<=[가-힣])(?:고|며|면서|지만|는데)\s+/)) {
+            for (const sub of splitConnectives(part)) {
                 const s = sub.trim();
                 if (s) out.push(s);
             }
@@ -146,6 +176,16 @@ function looksPartial(clause, match) {
 }
 
 /**
+ * "점심하고 치킨은 둘이 먹음"처럼 끼니가 연결어(하고·과·와·랑…)로 다른 메뉴와
+ * 나란히 공유 주어로 묶였는지. "저녁에 먹은 치킨은"·"저녁 닭강정은"은 해당하지 않는다.
+ */
+function mealJoinedAsSubject(clause, match, mealWord) {
+    const before = clause.slice(0, match.index);
+    const re = new RegExp(`${mealWord}\\s*(?:하고|과|와|랑|이랑|및|,|·|/)\\s*\\S`);
+    return re.test(before);
+}
+
+/**
  * 비고에서 끼니별 "전체 나눠 먹은 사람 수"를 읽는다.
  *
  * @param {string} remark 사용자가 비고란에 적은 글
@@ -161,11 +201,20 @@ function parseRemarkShares(remark) {
         const found = findPeopleCount(clause);
         if (!found) continue;
         if (!EAT_OR_SHARE_RE.test(clause)) continue;
-        if (looksPartial(clause, found)) continue;
+
+        // "점심하고 치킨은 둘이 먹음"처럼 일부 메뉴를 콕 집은 절이어도, 끼니가 연결어로
+        // 그 공유 주어에 나란히 묶였으면 그 끼니는 전체가 공유 대상이다.
+        // (점심은 모든 항목, 치킨은 그 메뉴 항목에만 담는 것은 모델이 맡는다 — 프롬프트 참고)
+        const joinedMeals = Object.keys(MEAL_WORDS)
+            .filter((word) => mealJoinedAsSubject(clause, found, word));
+        const partial = looksPartial(clause, found);
+        if (partial && joinedMeals.length === 0) continue;
 
         // "아침, 점심 둘이 먹음"처럼 여러 끼니가 한 절에 있으면 그 끼니 모두에 적용한다
         for (const [word, key] of Object.entries(MEAL_WORDS)) {
-            if (clause.includes(word) && !(out[key] >= 2)) {
+            if (!clause.includes(word)) continue;
+            if (partial && !joinedMeals.includes(word)) continue;
+            if (!(out[key] >= 2)) {
                 out[key] = found.count;
             }
         }

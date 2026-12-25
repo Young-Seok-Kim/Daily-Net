@@ -92,6 +92,28 @@ test("implausibleItems - 상식 밖인 것만 집는다", async (t) => {
     });
 });
 
+test("implausibleItems - 디저트·구운 고기의 100g당 상한을 잡는다", async (t) => {
+    // 2026-12-25 실제 사례: 디저트와 스테이크가 100g당 560~800kcal로 나왔다
+    await t.test("브라우니 아이스크림 100g 800kcal", () => {
+        const found = implausibleItems(snack("브라우니 아이스크림 100g", 800));
+        assert.equal(found.length, 1);
+        assert.equal(found[0].per100, 800);
+        assert.match(found[0].reason, /디저트/);
+    });
+
+    await t.test("살치살 스테이크 125g 700kcal", () => {
+        const found = implausibleItems(snack("살치살 스테이크 125g", 700));
+        assert.equal(found.length, 1);
+        assert.equal(found[0].per100, 560);
+        assert.match(found[0].reason, /구운 소고기/);
+    });
+
+    await t.test("현실 범위의 디저트·스테이크는 걸리지 않는다", () => {
+        assert.deepEqual(implausibleItems(snack("브라우니 아이스크림 100g", 320)), []);
+        assert.deepEqual(implausibleItems(snack("살치살 스테이크 125g", 350)), []);
+    });
+});
+
 test("statedKcals - 입력에 적힌 열량을 뽑는다", async (t) => {
     await t.test("kcal이 붙은 숫자를 모은다", () => {
         const got = statedKcals(["씨리얼 초코 80g 400kcal, 우유 200ml", "삼각김밥 190kcal"]);
