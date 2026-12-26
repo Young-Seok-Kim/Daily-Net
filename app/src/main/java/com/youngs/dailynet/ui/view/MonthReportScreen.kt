@@ -393,9 +393,7 @@ internal fun MonthHeadlineCard(summary: PeriodSummary, surplusDays: Int, fullBle
             }
             Text(
                 text = stringResource(R.string.week_summary_net_avg, netFullText(summary.netAverage)),
-                style = MaterialTheme.typography.bodyLarge,
-                color = net.of(summary.netAverage),
-                modifier = Modifier.padding(top = 6.dp).netPlate()
+                style = MaterialTheme.typography.bodyLarge
             )
         }
     }

@@ -182,7 +182,7 @@ fun SummaryScaleCard(
         ) {
             // 메인 맨 위 결과 면과 같은 모양
             NetStatement(
-                net = detail.totals.net, plain = true,
+                net = detail.totals.net,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
             )
             NetScale(
