@@ -55,6 +55,18 @@ const BANDS = [
         keys: ["스테이크", "살치살", "등심", "안심"],
         min: 150,
         max: 450
+    },
+    {
+        label: "사탕·캔디·젤리",
+        keys: ["사탕", "캔디", "젤리", "카라멜", "캐러멜", "멘토스", "mentos"],
+        min: 250,
+        max: 450
+    },
+    {
+        label: "치킨·피자",
+        keys: ["치킨", "피자"],
+        min: 180,
+        max: 380
     }
 ];
 
@@ -110,7 +122,8 @@ function implausibleItems(data, stated = new Set()) {
             const per100 = Math.round((kcal / grams) * 100);
             const hit = { meal, name: String(item.name), kcal, grams, per100 };
 
-            if (per100 > MAX_PER_100G) {
+            // 100g = 순수 지방 900kcal과 똑같은 값도 나올 수 없다. 10g 90kcal 사탕이 딱 900이었다
+            if (per100 >= MAX_PER_100G) {
                 // 순수 지방보다 높다. 음식이 무엇이든 나올 수 없는 값이다
                 found.push({ ...hit, reason: `순수 지방(${MAX_PER_100G})보다 높다` });
                 continue;
