@@ -1200,7 +1200,7 @@ internal fun TodayScaleField(record: DailyRecordModel?, onItemClick: ((ScaleKind
             )
         } else {
             NetStatement(
-                net = record.netCalories, plain = true,
+                net = record.netCalories,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
             )
         }

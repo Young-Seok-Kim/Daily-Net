@@ -149,16 +149,13 @@ fun netFullText(net: Int): String =
 fun NetStatement(
     net: Int,
     modifier: Modifier = Modifier,
-    /** 민트·코랄 결과 면 위인지. 면 위에서는 같은 계열 글자가 묻혀 흰 판을 깐다 */
+    /** 민트·코랄 결과 면 위인지. 면의 바탕색이 이미 결과를 말하므로 글자에는 결과 색을 쓰지 않는다 */
     onField: Boolean = true,
-    /** 메인 맨 위와 정산 상세의 저울 위. 저울과 바탕색이 이미 결과를 말하므로 판도 색도 없이 적는다 */
-    plain: Boolean = false,
     numberSize: TextUnit = 64.sp
 ) {
-    val color = if (plain) DnTheme.net.onField else DnTheme.net.of(net)
+    val color = if (onField) DnTheme.net.onField else DnTheme.net.of(net)
     Box(modifier = modifier) {
         FlowRow(
-            modifier = if (onField && !plain) Modifier.netPlate() else Modifier,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -179,12 +176,6 @@ fun NetStatement(
         }
     }
 }
-
-/** 결과 면 위에서 "더 씀·더 먹음"을 목록과 같은 색으로 적으려고 까는 판 */
-@Composable
-internal fun Modifier.netPlate(): Modifier = this
-    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(DnDimens.RadiusTile))
-    .padding(horizontal = 14.dp, vertical = 4.dp)
 
 /** 목록·띠에 쓰는 짧은 표기. "1,378 더 씀". 색도 더 썼는지 더 먹었는지를 따른다 */
 @Composable
