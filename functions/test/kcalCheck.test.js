@@ -114,6 +114,57 @@ test("implausibleItems - 디저트·구운 고기의 100g당 상한을 잡는다
     });
 });
 
+test("implausibleItems - 2026-12-26 사탕·치킨·피자 사례", async (t) => {
+    // 실제로 나간 값: "Mentos 미니 캔디 1개" → 10g 90kcal(100g당 900),
+    // "치킨이랑 피자 넷이 나눠먹음" → 150g에 전체 750kcal(100g당 500)
+    await t.test("10g 90kcal는 순수 지방과 같은 900이라 잡힌다", () => {
+        const found = implausibleItems(snack("멘토스 10g", 90));
+        assert.equal(found.length, 1);
+        assert.equal(found[0].per100, 900);
+        assert.match(found[0].reason, /순수 지방/);
+    });
+
+    await t.test("Mentos 미니 캔디 10g 90kcal를 잡는다", () => {
+        const found = implausibleItems(snack("Mentos 미니 캔디 10g", 90));
+        assert.equal(found.length, 1);
+        assert.equal(found[0].per100, 900);
+    });
+
+    await t.test("경계 900은 잡고 899는 안 잡는다", () => {
+        assert.equal(implausibleItems(snack("김밥 100g", 900)).length, 1);
+        assert.deepEqual(implausibleItems(snack("김밥 100g", 899)), []);
+    });
+
+    await t.test("치킨 150g 750kcal(100g당 500)를 잡는다", () => {
+        const found = implausibleItems(snack("치킨 150g", 750));
+        assert.equal(found.length, 1);
+        assert.equal(found[0].per100, 500);
+        assert.match(found[0].reason, /치킨·피자/);
+    });
+
+    await t.test("한 항목으로 합쳐 나온 치킨이랑 피자 150g 188kcal도 잡는다", () => {
+        const found = implausibleItems(snack("치킨이랑 피자 넷이 나눠먹음 150g", 188));
+        assert.equal(found.length, 1);
+        assert.equal(found[0].per100, 125);
+        assert.match(found[0].reason, /치킨·피자/);
+    });
+
+    await t.test("사탕 밴드도 벗어난 값을 잡는다", () => {
+        // 10g 60kcal = 100g당 600. 사탕(250~450)으로는 높다
+        const found = implausibleItems(snack("젤리 10g", 60));
+        assert.equal(found.length, 1);
+        assert.match(found[0].reason, /사탕·캔디·젤리/);
+    });
+
+    await t.test("정상 범위의 사탕·치킨·피자는 안 걸린다", () => {
+        assert.deepEqual(implausibleItems(snack("멘토스 미니 캔디 10g", 39)), []);
+        assert.deepEqual(implausibleItems(snack("사탕 20g", 80)), []);
+        assert.deepEqual(implausibleItems(snack("치킨 200g", 600)), []);
+        assert.deepEqual(implausibleItems(snack("치킨 1마리 1000g", 2200)), []);
+        assert.deepEqual(implausibleItems(snack("피자 150g", 400)), []);
+    });
+});
+
 test("statedKcals - 입력에 적힌 열량을 뽑는다", async (t) => {
     await t.test("kcal이 붙은 숫자를 모은다", () => {
         const got = statedKcals(["씨리얼 초코 80g 400kcal, 우유 200ml", "삼각김밥 190kcal"]);
