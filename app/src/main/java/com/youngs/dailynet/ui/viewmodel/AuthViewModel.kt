@@ -27,6 +27,10 @@ class AuthViewModel @Inject constructor(
     private val _user = MutableStateFlow(auth.currentUser)
     val user = _user.asStateFlow()
 
+    /** 로그인 버튼을 누른 뒤 결과가 나올 때까지. 화면이 로딩창을 띄우고 중복 탭을 막는다 */
+    private val _isSigningIn = MutableStateFlow(false)
+    val isSigningIn = _isSigningIn.asStateFlow()
+
     /**
      * Firebase 쪽에서 세션이 끊기면(만료된 세션이 백업에서 복원됐다가 거부되는 경우 등) 화면도 따라가야 한다.
      * 이 리스너가 없으면 앱은 로그인된 것처럼 보이는데 Firestore는 전부 PERMISSION_DENIED 가 난다.
@@ -44,6 +48,8 @@ class AuthViewModel @Inject constructor(
     }
 
     fun signIn(context: Context, onResult: (Boolean) -> Unit) {
+        if (_isSigningIn.value) return
+        _isSigningIn.value = true
         val credentialManager = CredentialManager.create(context)
         // "Sign in with Google" 버튼 클릭용 옵션 → 항상 계정 선택 UI가 뜬다.
         val signInOption =
@@ -70,6 +76,7 @@ class AuthViewModel @Inject constructor(
                             _user.value = auth.currentUser
                             android.util.Log.d("AuthViewModel", "구글 로그인 성공: ${auth.currentUser?.displayName}")
                             onResult(true)
+                            _isSigningIn.value = false
                         } else {
                             android.util.Log.e("AuthViewModel", "Firebase 인증 실패", task.exception)
                             Toast.makeText(
@@ -80,6 +87,7 @@ class AuthViewModel @Inject constructor(
                                 ),
                                 Toast.LENGTH_LONG
                             ).show()
+                            _isSigningIn.value = false
                             onResult(false)
                         }
                     }
@@ -108,6 +116,7 @@ class AuthViewModel @Inject constructor(
                             context.getString(R.string.login_error, msg)
                         }
                         Toast.makeText(context, userMsg, Toast.LENGTH_LONG).show()
+                        _isSigningIn.value = false
                         onResult(false)
                         return@launch
                     }

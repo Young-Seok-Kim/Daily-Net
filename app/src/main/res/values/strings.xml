@@ -15,6 +15,8 @@
 
     <!-- Sign in -->
     <string name="login_tagline">A diet backed by data</string>
+    <string name="login_in_progress">Signing in…</string>
+    <string name="records_loading">Loading your records…</string>
     <string name="cd_google_login">Sign in with Google</string>
     <string name="login_failed">Sign-in failed: %1$s</string>
     <string name="login_error">Sign-in error: %1$s</string>

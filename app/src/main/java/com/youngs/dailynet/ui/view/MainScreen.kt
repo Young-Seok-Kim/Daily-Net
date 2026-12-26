@@ -367,6 +367,7 @@ fun MainScreen(
 
     // 로그아웃 / 회원탈퇴 / 신체 정보 수정은 설정 화면(SettingsScreen)으로 옮겼다.
 
+    val isInitialLoading by mainViewModel.isInitialLoading.collectAsState()
     LaunchedEffect(Unit) {
         mainViewModel.checkProfile()
     }
@@ -803,6 +804,9 @@ fun MainScreen(
         // 로그아웃 진행 표시. 로컬 기록을 지우는 동안 뒤를 누르지 못하게 덮는다 (설정 화면과 같은 부품)
         if (isLoggingOut) {
             DnBlockingOverlay(stringResource(R.string.logout_in_progress))
+        } else if (isInitialLoading) {
+            // 첫 로그인·재로그인 뒤 전체 기록을 받는 동안. 빈 홈 화면이 멈춘 것처럼 보이지 않게 한다
+            DnBlockingOverlay(stringResource(R.string.records_loading))
         }
     }
 }
