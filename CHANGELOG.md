@@ -14,6 +14,24 @@
 
 ---
 
+## v1.27.3 (b92) — 2026-12-26
+
+### 스토어 문구
+
+홈 화면 위젯을 흰 바탕에 초록·코랄 글자로 다듬었습니다. 위젯을 추가할 때 미리보기가 뜨지 않던 오류도 고쳤습니다.
+
+### 상세 내역
+
+- **위젯 수정안 B** (`TodayWidget`) — 결과 면 배경을 민트·코랄 단색에서 흰 카드(`widget_field_deficit`·`widget_field_surplus` = `#FFFFFF` 라이트, `#10353F` 다크)로 바꾸고, 숫자·글자색은 결과에 따라 더 쓴 날 초록(`widget_deficit` `#0E7A5A` 라이트·`#7BF0C8` 다크), 더 먹은 날 코랄(`widget_surplus` `#CE3A1B` 라이트·`#FF8A6B` 다크)로 칠한다. Compose 쪽 `DeficitLight`·`SurplusLight`·`DeficitDark`·`SurplusDark` 와 같은 값이다.
+- 저울 블록은 무거운 쪽을 결과 색, 가벼운 쪽을 연한 민트(`widget_soft` `#D9ECE5` 라이트·`#2C5A63` 다크)로 칠하고, 저울대·받침은 잉크색(`widget_on_field`)으로 둔다. 흰 판이 없어도 흰 블록이 묻히지 않는다. 블록 안 글자는 `widget_on_status`(결과 색 위) · `widget_on_soft`(연한 민트 위).
+- 다크 모드의 정산 전 바탕(`widget_idle`)을 앱의 히어로 카드 색(`#0F3D4C`)으로 바꿔 결과 카드(`#10353F`)와 구분한다.
+- **위젯 추가 미리보기 오류 수정** (`widget_today_preview.xml`) — v1.27.0에서 넣은 `<Space>` 는 `@RemoteView` 가 아니라 RemoteViews 가 인플레이트하지 못한다(`Class not allowed to be inflated android.widget.Space`). 런처가 미리보기를 못 그려 "위젯을 추가할 수 없습니다." 를 띄우던 원인이라 `<Space>` 를 뺐다.
+- 미리보기는 2×1 실제 모양(흰 카드 가운데 숫자 + "kcal 더 썼어요", 초록 `#0E7A5A`)으로 맞췄다. 런처의 제한된 컨텍스트에서 무시되는 `@font/barlow_condensed_digits` 대신 시스템 글꼴 `sans-serif-condensed` 굵게를 쓰고, 쓰지 않게 된 벡터 `widget_preview_scale.xml` 과 색 `widget_eat`·`widget_burn`·`widget_on_eat`·`widget_on_burn` 을 지웠다.
+- 이번 배포는 **내부 테스트 트랙**(`app/play-track = internal`). 사용자 폰에서 확인한 뒤 프로덕션으로 승격한다.
+- 유닛 테스트 229개 통과 (`./gradlew testDebugUnitTest`).
+
+---
+
 ## v1.27.2 (b91) — 2026-12-26
 
 ### 스토어 문구
