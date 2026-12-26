@@ -13,6 +13,8 @@
 
     <!-- 로그인 -->
     <string name="login_tagline">데이터로 증명하는 다이어트</string>
+    <string name="login_in_progress">로그인 중입니다...</string>
+    <string name="records_loading">기록을 불러오는 중입니다...</string>
     <string name="cd_google_login">구글 계정으로 로그인</string>
     <string name="login_failed">로그인 실패: %1$s</string>
     <string name="login_error">로그인 오류: %1$s</string>

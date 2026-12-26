@@ -81,6 +81,8 @@ import com.youngs.dailynet.util.computeMissionBoard
 import com.youngs.dailynet.widget.TodayWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -145,6 +147,16 @@ class MainViewModel @Inject constructor(
 
     /** 이번 프로세스에서 최근 기록 동기화를 했는지. checkProfile이 홈 화면마다 불려서 가드가 필요하다 */
     private var recentRecordsSynced = false
+
+    /** 저장된 기록이 없는 채로 들어와 서버에서 전체를 받는 중인지 (첫 로그인·재로그인). 홈이 로딩창을 띄운다 */
+    private val _isInitialLoading = MutableStateFlow(false)
+    val isInitialLoading = _isInitialLoading.asStateFlow()
+
+    /** 로그인마다 한 번만 띄운다. 기록이 아직 없는 사용자는 홈에 올 때마다 캐시가 비어 있다 */
+    private var initialLoadShown = false
+
+    /** 연결이 느려도 로딩창으로 화면을 막아 두는 최대 시간. 넘기면 창만 닫고 받기는 계속한다 */
+    private val INITIAL_LOADING_MAX_MS = 15_000L
 
     /** 무료 사용자의 하루 분석 횟수. 최종 판단은 서버(quota.js)가 하며 여기는 사전 확인용이다. */
     private val DAILY_FREE_ANALYSIS_LIMIT = 3
@@ -1243,7 +1255,17 @@ class MainViewModel @Inject constructor(
         val uid = currentUserId ?: return
 
         viewModelScope.launch {
+            var loadingLimit: Job? = null
             try {
+                if (!initialLoadShown && repository.getCachedRecordCount() == 0) {
+                    initialLoadShown = true
+                    _isInitialLoading.value = true
+                    loadingLimit = viewModelScope.launch {
+                        delay(INITIAL_LOADING_MAX_MS)
+                        _isInitialLoading.value = false
+                    }
+                }
+
                 // 1. Firestore에서 최신 정보 먼저 땡겨오기 (로그인 후 최초 기기 연동이나 데이터 동기화를 위해)
                 val document = firestore.collection("users").document(uid).get().await()
 
@@ -1379,6 +1401,12 @@ class MainViewModel @Inject constructor(
                     }
                 } else {
                     showProfileDialog = true
+                }
+            } finally {
+                // 로딩창을 띄운 호출만 닫는다. 홈에 다시 들어와 겹쳐 돈 호출이 먼저 끝나도 창은 남아야 한다
+                loadingLimit?.let {
+                    it.cancel()
+                    _isInitialLoading.value = false
                 }
             }
         }
@@ -1804,6 +1832,7 @@ class MainViewModel @Inject constructor(
                 _periodEvaluations.value = emptyMap()
                 loadedEvaluationKeys.clear()
                 recentRecordsSynced = false
+                initialLoadShown = false
                 // 로그아웃과 같은 이유로 직접 부른다.
                 // 탈퇴한 계정의 기록이 홈 화면에 남는 것은 관찰에 맡길 문제가 아니다.
                 TodayWidget.refresh(context)
@@ -2242,6 +2271,7 @@ class MainViewModel @Inject constructor(
                 showAiContextSetupDialog = false
                 loadedEvaluationKeys.clear()
                 recentRecordsSynced = false
+                initialLoadShown = false
                 expandedWeeks = emptySet()
                 expandedMonths = emptySet()
                 expandedYears = emptySet()
