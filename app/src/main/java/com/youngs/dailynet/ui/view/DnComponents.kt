@@ -151,7 +151,7 @@ fun NetStatement(
     modifier: Modifier = Modifier,
     /** 민트·코랄 결과 면 위인지. 면 위에서는 같은 계열 글자가 묻혀 흰 판을 깐다 */
     onField: Boolean = true,
-    /** 메인 맨 위 전용. 저울과 바탕색이 이미 결과를 말하므로 판도 색도 없이 적는다 */
+    /** 메인 맨 위와 정산 상세의 저울 위. 저울과 바탕색이 이미 결과를 말하므로 판도 색도 없이 적는다 */
     plain: Boolean = false,
     numberSize: TextUnit = 64.sp
 ) {

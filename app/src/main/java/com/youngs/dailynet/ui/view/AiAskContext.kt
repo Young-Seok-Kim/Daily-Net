@@ -1,5 +1,6 @@
 package com.youngs.dailynet.ui.view
 
+import com.youngs.dailynet.data.local.entity.GoalEntity
 import com.youngs.dailynet.data.local.entity.InbodyRecordEntity
 import com.youngs.dailynet.data.local.entity.UserProfileEntity
 import com.youngs.dailynet.data.model.DailyRecordModel
@@ -62,20 +63,25 @@ object AiAskContext {
     /** 사용자 정보 블록 상한. 프로필·인바디 한 줄씩과 이용권 몇 줄. 서버 MAX_PROFILE_CHARS(1500)와 같다 */
     const val PROFILE_MAX = 1500
 
+    /** 운동 목표에 늘 남겨 두는 자리. 이용권 날짜 목록이 길어도 목표가 통째로 밀려나지 않게 한다 */
+    private const val GOALS_MIN = 450
+
     /**
-     * 사용자 정보 한 묶음: 프로필(키·성별·나이·시작 체중·하루 목표)·최근 인바디·운동 이용권. 화면과 무관하게 매 질문에 간다.
+     * 사용자 정보 한 묶음: 프로필(키·성별·나이·시작 체중·하루 목표)·최근 인바디·운동 목표·운동 이용권. 화면과 무관하게 매 질문에 간다.
      *
      * BMI·적정 체중·체중당 단백질 같은 질문은 키·성별·나이 없이는 답을 못 한다. 하루 분석(AnalysisRequest)도 같은 값을
      * 보내고 있어 새로 나가는 정보는 아니다. 시작 체중은 "지금까지 얼마나 뺐어"의 근거다. 이용권은 전에 목록·정산 상세
      * 화면 데이터에만 붙었는데, 월간·체중 화면에서 물어도 알게 여기로 옮겨 항상 보낸다.
      *
-     * @return 셋 다 없으면 null (블록을 보내지 않는다)
+     * @param goals 날짜별 목표 전부. 운동 목표만 골라 [goalLines]로 적는다
+     * @return 모두 없으면 null (블록을 보내지 않는다)
      */
     fun profile(
         profile: UserProfileEntity?,
         latestInbody: InbodyRecordEntity?,
         passes: List<PassUsage>,
-        today: String
+        today: String,
+        goals: List<GoalEntity> = emptyList()
     ): String? {
         val lines = mutableListOf<String>()
         if (profile != null) {
@@ -88,10 +94,59 @@ object AiAskContext {
             lines += "profile: ${parts.joinToString(", ")}"
         }
         if (latestInbody != null) lines += "latest inbody ${latestInbody.measuredAt}: ${inbodyLine(latestInbody)}"
-        passLine(passes)?.let { lines += it }
+        val pass = passLine(passes)
+        val room = PROFILE_MAX - lines.sumOf { it.length + 1 } - (pass?.length ?: 0) - 1
+        goalLines(goals, today, maxOf(room, GOALS_MIN))?.let { lines += it }
+        pass?.let { lines += it }
         if (lines.isEmpty()) return null
         return lines.joinToString("\n").take(PROFILE_MAX)
     }
+
+    /**
+     * 운동 목표. "이번 주 운동 목표 잘 지켰어?", "오늘 무슨 운동 하기로 했지?"의 근거다.
+     *
+     * 반복 목표는 최근 [RECENT_DAYS]일의 달성·실패·미표시 횟수를 앱이 세어 적는다(모델은 날짜를 세다 틀린다).
+     * 하루짜리는 오늘과 앞으로의 것을 먼저, 지난 것은 최근 [RECENT_DAYS]일만 최신순으로 적는다.
+     *
+     * @param room 글자 수 상한. 넘치면 줄 단위로 빼고 몇 개를 뺐는지 머리줄에 적는다
+     * @return 적을 운동 목표가 없으면 null
+     */
+    fun goalLines(goals: List<GoalEntity>, today: String, room: Int): String? {
+        val now = runCatching { java.time.LocalDate.parse(today) }.getOrNull() ?: return null
+        val from = now.minusDays((RECENT_DAYS - 1).toLong())
+        fun mark(g: GoalEntity, day: String) = if (g.isDone(day)) "done" else if (g.isFailed(day)) "failed" else "not marked"
+
+        val exercise = goals.filter { it.kind == GoalEntity.KIND_EXERCISE && it.text.isNotBlank() }
+        val repeats = exercise.filter { it.isRepeat && it.weekdaySet.isNotEmpty() }.sortedBy { it.date }.map { g ->
+            val days = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(now) }
+                .filter { g.occursOn(it) }.map { it.toString() }.toList()
+            // 오늘 것은 아직 끝나지 않았으니 미표시로 세지 않고 따로 적는다
+            val past = days.filter { it != today }
+            val week = g.weekdaySet.sorted().joinToString(",") { WEEKDAYS[it - 1] }
+            "- every $week since ${g.date}: ${clip(g.text, FIELD_MAX)} (last $RECENT_DAYS days: " +
+                "done ${days.count(g::isDone)}, failed ${days.count(g::isFailed)}, " +
+                "not marked ${past.count { !g.isSettled(it) }}" +
+                (if (today in days) "; today ${mark(g, today)}" else "") + ")"
+        }
+        val single = exercise.filter { !it.isRepeat }
+        val ahead = single.filter { it.date >= today }.sortedBy { it.date }.map { g ->
+            "- ${g.date}${if (g.date == today) " today" else " upcoming"}: ${clip(g.text, FIELD_MAX)}" +
+                if (g.date == today || g.isSettled(g.date)) " (${mark(g, g.date)})" else ""
+        }
+        val behind = single.filter { it.date < today && it.date >= from.toString() }.sortedByDescending { it.date }
+            .map { g -> "- ${g.date}: ${clip(g.text, FIELD_MAX)} (${mark(g, g.date)})" }
+
+        val all = repeats + ahead + behind
+        if (all.isEmpty()) return null
+        val head = "exercise goals (plans the user set; done/failed is what the user marked)"
+        var kept = all.size
+        while (kept > 0 && head.length + 20 + all.take(kept).sumOf { it.length + 1 } > room) kept--
+        if (kept == 0) return null
+        val note = if (kept < all.size) ", ${all.size - kept} more omitted" else ""
+        return (listOf("$head$note:") + all.take(kept)).joinToString("\n")
+    }
+
+    private val WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
     /** 생년월일(yyyy-MM-dd)로 만 나이. 비었거나 깨졌거나 말이 안 되는 값이면 null */
     private fun ageOf(birthDate: String, today: String): Int? = runCatching {

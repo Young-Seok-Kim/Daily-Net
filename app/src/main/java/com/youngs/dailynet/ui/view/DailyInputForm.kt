@@ -88,8 +88,6 @@ internal fun InputSection(
     enabled: Boolean,
     /** 나타나자마자 커서를 두고 키보드를 올린다 */
     autoFocus: Boolean = false,
-    /** 값이 바뀔 때마다 커서를 두고 키보드를 올린다. 0이면 아무 일도 없다 */
-    focusSignal: Int = 0,
     action: @Composable () -> Unit = {},
     below: @Composable ColumnScope.(focused: Boolean) -> Unit = {}
 ) {
@@ -99,7 +97,6 @@ internal fun InputSection(
     val requester = remember { FocusRequester() }
     val band by animateColorAsState(if (focused) colors.primaryContainer else colors.background, label = "inputBand")
     LaunchedEffect(Unit) { if (autoFocus) requester.requestFocus() }
-    LaunchedEffect(focusSignal) { if (focusSignal > 0) requester.requestFocus() }
     // 칩이나 사진으로 글이 바뀌면 커서를 끝에 둔다. 글자만 넘기면 커서가 제자리에 남아 단어 중간에 이어 적힌다
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     var last by remember { mutableStateOf(value) }
