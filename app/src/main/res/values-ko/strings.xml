@@ -420,6 +420,8 @@
     <!-- 1x1 크기에서 쓰는 짧은 단위. "오늘 kcal"은 한 칸에 들어가지 않는다. -->
     <string name="widget_not_recorded">정산하기</string>
     <string name="widget_not_recorded_hint">아직 정산 전이에요</string>
+    <string name="widget_streak">🔥 %1$d일 연속</string>
+    <string name="widget_preview_streak">🔥 7일 연속</string>
 
     <!-- 분석 리포트 (서버 텍스트와 같은 문구. b33부터 앱이 구조에서 직접 그린다) -->
     <string name="report_breakfast">아침</string>

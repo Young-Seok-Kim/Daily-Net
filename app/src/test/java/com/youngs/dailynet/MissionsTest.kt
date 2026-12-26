@@ -3,6 +3,7 @@ package com.youngs.dailynet
 import com.youngs.dailynet.data.model.DailyRecordModel
 import com.youngs.dailynet.util.MissionId
 import com.youngs.dailynet.util.computeMissionBoard
+import com.youngs.dailynet.util.currentStreak
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,6 +26,24 @@ class MissionsTest {
     private fun run(start: String, days: Int, net: Int = -600, exercise: Boolean = false): List<DailyRecordModel> {
         val s = java.time.LocalDate.parse(start)
         return (0 until days).map { rec(s.plusDays(it.toLong()).toString(), net, exercise) }
+    }
+
+    @Test
+    fun `위젯의 연속 일수는 뱃지 화면과 같다`() {
+        val today = "2026-12-01"
+        val cases = listOf(
+            0 to emptyList(),
+            7 to run("2026-11-25", 7),                          // 오늘까지
+            5 to run("2026-11-26", 5),                          // 어제까지
+            0 to run("2026-11-20", 10),                         // 그저께 끊김
+            2 to run("2026-11-20", 5) + run("2026-11-30", 2),   // 끊겼다가 다시
+            3 to run("2026-11-29", 5)                           // 미래 날짜는 세지 않는다
+        )
+        for ((expected, records) in cases) {
+            assertEquals(expected, currentStreak(records.map { it.date }, today))
+            assertEquals(expected, computeMissionBoard(records, today).currentStreak)
+        }
+        assertEquals(1, currentStreak(listOf("깨진 날짜", today), today))
     }
 
     @Test

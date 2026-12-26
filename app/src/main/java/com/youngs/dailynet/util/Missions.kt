@@ -99,6 +99,23 @@ fun DailyRecordModel.isSettled(): Boolean = finalized || analysisResult.isNotBla
 
 private fun parseDate(iso: String): LocalDate? = runCatching { LocalDate.parse(iso) }.getOrNull()
 
+/**
+ * 지금 살아 있는 연속 정산 일수. 뱃지 화면의 [MissionBoard.currentStreak]와 같은 값이다.
+ * 위젯은 기록 전체를 읽지 않고 정산한 날짜만으로 센다.
+ */
+fun currentStreak(settledDates: Collection<String>, today: String): Int {
+    val todayDate = parseDate(today) ?: return 0
+    val days = settledDates.mapNotNullTo(HashSet(), ::parseDate)
+    // 오늘을 아직 안 했으면 어제까지가 살아 있는 연속이다
+    var day = if (todayDate in days) todayDate else todayDate.minusDays(1)
+    var count = 0
+    while (day in days) {
+        count++
+        day = day.minusDays(1)
+    }
+    return count
+}
+
 /** 그 날이 속한 주의 월요일 */
 private fun mondayOf(d: LocalDate): LocalDate = d.with(DayOfWeek.MONDAY)
 

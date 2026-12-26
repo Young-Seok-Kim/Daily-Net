@@ -12,8 +12,8 @@
   테마 속성(?attr/...)은 런처 컨텍스트에서 해석되지 않을 수 있어 색 리소스를 직접 가리킨다
   (앱 패키지의 리소스라 런처에서도 풀린다. 라이트·다크는 values-night 가 처리한다).
 
-  기본 크기 2x1은 저울을 못 넣는 폭이라 실제 위젯도 숫자와 글자를 가운데에 모은다
-  (TodayWidget.Result 의 art == null). 미리보기도 그 모양을 따른다.
+  기본 크기 2x1은 저울 없이 부호 붙은 숫자와 연속 일수를 가운데에 모은다
+  (TodayWidget.Result 의 centered). 미리보기도 그 모양을 따른다.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -26,25 +26,42 @@
     android:paddingTop="3dp"
     android:paddingBottom="3dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-condensed"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="1,998"
-        android:textColor="@color/widget_deficit"
-        android:textSize="30sp"
-        android:textStyle="bold" />
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-condensed"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="-1,998"
+            android:textColor="@color/widget_deficit"
+            android:textSize="27sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingStart="3dp"
+            android:paddingEnd="0dp"
+            android:text="kcal"
+            android:textColor="@color/widget_deficit"
+            android:textSize="12sp" />
+
+    </LinearLayout>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="@string/net_words_burned"
-        android:textColor="@color/widget_deficit"
+        android:text="@string/widget_preview_streak"
+        android:textColor="@color/widget_on_field"
         android:textSize="12sp" />
 
 </LinearLayout>
