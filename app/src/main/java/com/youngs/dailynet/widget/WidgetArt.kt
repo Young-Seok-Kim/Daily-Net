@@ -32,12 +32,10 @@ object WidgetArt {
     /** 저울 도면(dp). 홈 저울(NetScaleArt)을 줄이면 글자가 안 읽혀 위젯용 치수를 따로 둔다 */
     enum class Size(
         val width: Float, val height: Float, val arm: Float, val block: Float,
-        val fulcrum: Float, val stack: Float, val minBlock: Float, val labeled: Boolean
+        val fulcrum: Float, val stack: Float, val minBlock: Float
     ) {
-        /** 두 칸. 양쪽 합계만 막대 하나씩 */
-        MINI(62f, 50f, 11.5f, 18f, 8f, 34f, 0f, false),
         /** 네 칸. 끼니별 블록과 이름·숫자 */
-        FULL(232f, 150f, 51f, 92f, 22f, 94f, 15f, true)
+        FULL(232f, 150f, 51f, 92f, 22f, 94f, 15f)
     }
 
     /** 홈 저울과 같은 비율로 기울기를 줄인다 (NetScaleArt.TILT) */
@@ -92,7 +90,7 @@ object WidgetArt {
         }
 
         canvas.rotate(NetScaleStory.angleFor(eat.sumOf { it.kcal } - burn.sumOf { it.kcal }) * TILT, cx, beamY)
-        val thick = if (size.labeled) 5f else 3.5f
+        val thick = 5f
         when (layer) {
             Layer.BEAM -> {
                 val reach = size.arm + size.block / 2 + 4f
@@ -112,14 +110,9 @@ object WidgetArt {
         context: Context, canvas: Canvas, x: Float, floor: Float, items: List<ScaleItem>, other: List<ScaleItem>,
         size: Size, text: Boolean, names: Map<ScaleKind, String>, fill: Paint
     ) {
-        if (text && !size.labeled) return
         val mine = items.map { it.kcal }
         val perKcal = perKcal(mine, other.map { it.kcal }, size.stack, size.minBlock)
         val left = x - size.block / 2
-        if (!size.labeled) {
-            canvas.drawRoundRect(RectF(left, floor - mine.sum() * perKcal, left + size.block, floor), 2f, 2f, fill)
-            return
-        }
         val number = numberPaint(context).apply { textAlign = Paint.Align.RIGHT }
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.BLACK

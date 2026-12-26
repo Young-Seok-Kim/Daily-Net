@@ -22,6 +22,10 @@ interface DailyRecordDao {
     @Query("SELECT * FROM daily_records WHERE date = :date")
     fun observeDailyRecordByDate(date: String): Flow<DailyRecordModel?>
 
+    /** 정산을 마친 날짜만. 위젯의 연속 일수에 쓴다. 조건은 DailyRecordModel.isSettled()와 같다 */
+    @Query("SELECT date FROM daily_records WHERE finalized = 1 OR TRIM(analysisResult) != '' ORDER BY date DESC")
+    fun observeSettledDates(): Flow<List<String>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(dailyRecord: DailyRecordModel)
 

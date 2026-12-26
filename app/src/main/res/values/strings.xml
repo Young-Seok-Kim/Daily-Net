@@ -422,6 +422,8 @@
     <!-- 1x1 크기에서 쓰는 짧은 단위. "kcal today"는 한 칸에 들어가지 않는다. -->
     <string name="widget_not_recorded">Log today</string>
     <string name="widget_not_recorded_hint">Not logged yet</string>
+    <string name="widget_streak">🔥 %1$d-day streak</string>
+    <string name="widget_preview_streak">🔥 7-day streak</string>
 
     <!-- Analysis report (same wording as the server text; from b33 the app renders it from structured data) -->
     <string name="report_breakfast">Breakfast</string>
