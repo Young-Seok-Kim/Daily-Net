@@ -17,12 +17,16 @@
     -->
     <color name="widget_idle">#06303F</color>
     <color name="widget_on_idle">#FFFFFF</color>
-    <color name="widget_field_deficit">#5FE1B0</color>
-    <color name="widget_field_surplus">#FF8A6B</color>
-    <!-- 단색 민트·코랄 면 위에 바로 얹는 결과 글자·숫자 -->
+    <!-- 결과 면: 흰 카드 (수정안 B) -->
+    <color name="widget_field_deficit">#FFFFFF</color>
+    <color name="widget_field_surplus">#FFFFFF</color>
+    <!-- 흰 카드 위 결과 글자·숫자. Compose 의 DeficitLight·SurplusLight 와 같은 값 -->
+    <color name="widget_deficit">#0E7A5A</color>
+    <color name="widget_surplus">#CE3A1B</color>
+    <!-- 저울대·받침, 흰 면 위 잉크 -->
     <color name="widget_on_field">#06303F</color>
-    <color name="widget_eat">#FFFFFF</color>
-    <color name="widget_on_eat">#06303F</color>
-    <color name="widget_burn">#06303F</color>
-    <color name="widget_on_burn">#FFFFFF</color>
+    <!-- 저울 블록: 무거운 쪽은 결과 색, 가벼운 쪽은 연한 민트 -->
+    <color name="widget_soft">#D9ECE5</color>
+    <color name="widget_on_soft">#06303F</color>
+    <color name="widget_on_status">#FFFFFF</color>
 </resources>

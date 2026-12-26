@@ -4,14 +4,19 @@
   Compose 의 DarkNetColors 와 같은 값이다.
 -->
 <resources>
-    <color name="widget_idle">#10353F</color>
+    <!-- 정산 전. Compose 의 heroBackground(짙은 히어로 카드)와 같은 색 -->
+    <color name="widget_idle">#0F3D4C</color>
     <color name="widget_on_idle">#E6F2EE</color>
-    <color name="widget_field_deficit">#17544B</color>
-    <color name="widget_field_surplus">#62301F</color>
-    <!-- 단색 민트·코랄 면 위에 바로 얹는 결과 글자·숫자 -->
+    <!-- 결과 면: 앱의 다크 카드(SurfaceDark) -->
+    <color name="widget_field_deficit">#10353F</color>
+    <color name="widget_field_surplus">#10353F</color>
+    <!-- 어두운 카드 위 결과 글자·숫자. Compose 의 DeficitDark·SurplusDark 와 같은 값 -->
+    <color name="widget_deficit">#7BF0C8</color>
+    <color name="widget_surplus">#FF8A6B</color>
+    <!-- 저울대·받침, 어두운 면 위 잉크 -->
     <color name="widget_on_field">#E6F2EE</color>
-    <color name="widget_eat">#E6F2EE</color>
-    <color name="widget_on_eat">#06303F</color>
-    <color name="widget_burn">#5FE1B0</color>
-    <color name="widget_on_burn">#06303F</color>
+    <!-- 저울 블록: 무거운 쪽은 결과 색, 가벼운 쪽은 눌린 민트 -->
+    <color name="widget_soft">#2C5A63</color>
+    <color name="widget_on_soft">#E6F2EE</color>
+    <color name="widget_on_status">#06303F</color>
 </resources>

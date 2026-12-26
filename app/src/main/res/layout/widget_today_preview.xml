@@ -1,55 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  위젯 선택 화면에 보여줄 미리보기.
+  위젯 선택 화면에 보여줄 미리보기 (수정안 B: 흰 카드 위 결과 색 글자).
 
-  실제 위젯은 Glance가 그리지만, 미리보기는 시스템 런처가 인플레이트하므로
-  RemoteViews로 만들 수 있는 일반 레이아웃이어야 한다.
+  실제 위젯은 Glance가 그리지만, 미리보기는 시스템 런처가 RemoteViews로 인플레이트한다.
+  RemoteViews는 @RemoteView 가 붙은 뷰(LinearLayout·TextView·ImageView 등)만 허용한다.
+  <Space>는 이 목록에 없어 "Class not allowed to be inflated android.widget.Space" 로
+  인플레이트가 실패하고, 런처가 "위젯을 추가할 수 없습니다." 를 띄운다 (v1.27.0에서 겪은 원인).
+  그래서 여기에는 LinearLayout · TextView 만 쓴다.
+  커스텀 글꼴(@font/...)도 런처의 제한된 컨텍스트에서는 읽지 않으므로
+  숫자 글꼴은 시스템 글꼴(sans-serif-condensed)로 비슷하게 흉내 낸다.
   테마 속성(?attr/...)은 런처 컨텍스트에서 해석되지 않을 수 있어 색 리소스를 직접 가리킨다
   (앱 패키지의 리소스라 런처에서도 풀린다. 라이트·다크는 values-night 가 처리한다).
+
+  기본 크기 2x1은 저울을 못 넣는 폭이라 실제 위젯도 숫자와 글자를 가운데에 모은다
+  (TodayWidget.Result 의 art == null). 미리보기도 그 모양을 따른다.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_background"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingEnd="12dp">
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
 
-    <!-- 기본 크기가 2x1이므로 미리보기도 그 레이아웃(숫자 + 방향 + 작은 저울)에 맞춘다.
-         실제 위젯처럼 단색 면 위에 글자를 바로 얹는다 (흰 판 없음) -->
-    <LinearLayout
+    <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-condensed"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="1,998"
+        android:textColor="@color/widget_deficit"
+        android:textSize="30sp"
+        android:textStyle="bold" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/barlow_condensed_digits"
-            android:includeFontPadding="false"
-            android:text="333"
-            android:textColor="@color/widget_on_field"
-            android:textSize="32sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:text="@string/net_side_burned"
-            android:textColor="@color/widget_on_field"
-            android:textSize="12sp" />
-    </LinearLayout>
-
-    <Space
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <ImageView
-        android:layout_width="54dp"
-        android:layout_height="44dp"
-        android:contentDescription="@null"
-        android:src="@drawable/widget_preview_scale" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/net_words_burned"
+        android:textColor="@color/widget_deficit"
+        android:textSize="12sp" />
 
 </LinearLayout>
