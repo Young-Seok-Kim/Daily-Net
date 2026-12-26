@@ -811,18 +811,11 @@ fun DailyRecordScreen(
                     .verticalScroll(scrollState)
                     .padding(bottom = 16.dp)
             ) {
-                // 목표 실패를 누르면 커서를 둘 칸. 같은 칸을 또 눌러도 다시 가게 번호를 같이 든다
-                var focusTarget by remember(uiState.date) { mutableStateOf<Pair<String, Int>?>(null) }
                 GoalCheckList(
                     goals = goals,
                     date = uiState.date,
                     onDone = { goal, done -> mainViewModel.setGoalDone(goal, uiState.date, done) },
-                    onFail = { goal, failed ->
-                        mainViewModel.setGoalFailed(goal, uiState.date, failed)
-                        // 대신 무엇을 했는지 바로 적게 그 칸으로 보낸다
-                        val field = goal.inputField
-                        if (failed && field != null) focusTarget = field to (focusTarget?.second ?: 0) + 1
-                    },
+                    onFail = { goal, failed -> mainViewModel.setGoalFailed(goal, uiState.date, failed) },
                     modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)
                 )
                 BodyNumbersRow(
@@ -865,7 +858,6 @@ fun DailyRecordScreen(
                         },
                         hint = stringResource(category.hintRes),
                         enabled = !isReadOnly,
-                        focusSignal = focusTarget?.takeIf { it.first == category.fieldName }?.second ?: 0,
                         // 식사 항목에만 카메라를 붙인다. 운동·비고는 사진으로 알아낼 수 없다.
                         action = {
                             if (!isReadOnly && category.fieldName in MEAL_PHOTO_FIELDS) {

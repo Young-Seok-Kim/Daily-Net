@@ -677,7 +677,7 @@ class MainViewModel @Inject constructor(
             Triple(
                 AiAskContext.recentDays(records, today, call.contextData),
                 AiAskContext.olderDays(records, today),
-                AiAskContext.profile(profile, latestInbody, passes, today)
+                AiAskContext.profile(profile, latestInbody, passes, today, goalRepository.observe().first())
             )
         }.getOrNull()
         return AiAskRequest(

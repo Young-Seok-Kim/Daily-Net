@@ -1,6 +1,7 @@
 package com.youngs.dailynet
 
 import com.youngs.dailynet.data.local.entity.ExercisePassEntity
+import com.youngs.dailynet.data.local.entity.GoalEntity
 import com.youngs.dailynet.data.local.entity.InbodyRecordEntity
 import com.youngs.dailynet.data.local.entity.UserProfileEntity
 import com.youngs.dailynet.data.model.DailyRecordModel
@@ -253,6 +254,41 @@ class AiAskContextTest {
         val bare = AiAskContext.profile(UserProfileEntity(initialWeight = 0f, birthDate = "", isMale = false), null, emptyList(), today)!!
         assertEquals("profile: female, daily net goal -500 kcal", bare)
         assertEquals(null, AiAskContext.profile(null, null, emptyList(), today))
+    }
+
+    @Test
+    fun `운동 목표는 요일과 결과를 세어 사용자 정보에 들어간다`() {
+        val today = "2026-12-26" // 토요일
+        val goals = listOf(
+            // 월·목·토. 12-14(월)부터: 14, 17, 19, 21, 24 + 오늘 26
+            GoalEntity(id = "r", text = "킥복싱 60분", date = "2026-12-14", weekdays = "1,4,6",
+                doneDates = "2026-12-14,2026-12-17,2026-12-21", failedDates = "2026-12-24"),
+            GoalEntity(id = "f", text = "등산", date = "2026-12-28"),
+            GoalEntity(id = "t", text = "러닝 5km", date = today, doneDates = today),
+            GoalEntity(id = "p", text = "수영", date = "2026-12-20", failedDates = "2026-12-20"),
+            GoalEntity(id = "old", text = "오래된 목표", date = "2026-11-01"),
+            GoalEntity(id = "m", kind = GoalEntity.KIND_MEAL, text = "샐러드", date = today)
+        )
+        val expected = listOf(
+            "exercise goals (plans the user set; done/failed is what the user marked):",
+            "- every Mon,Thu,Sat since 2026-12-14: 킥복싱 60분 (last 30 days: done 3, failed 1, not marked 1; today not marked)",
+            "- 2026-12-26 today: 러닝 5km (done)",
+            "- 2026-12-28 upcoming: 등산",
+            "- 2026-12-20: 수영 (failed)"
+        )
+        assertEquals(expected, AiAskContext.profile(null, null, emptyList(), today, goals)!!.lines())
+        // 식단 목표만 있으면 블록을 만들지 않는다
+        assertEquals(null, AiAskContext.profile(null, null, emptyList(), today, goals.takeLast(1)))
+    }
+
+    @Test
+    fun `운동 목표가 많아도 사용자 정보 상한을 넘지 않고 줄이 끊기지 않는다`() {
+        val goals = (1..60).map { GoalEntity(id = "$it", text = "목표 ".repeat(20) + it, date = "2026-12-27") }
+        val text = AiAskContext.profile(null, null, emptyList(), "2026-12-26", goals)!!
+        assertTrue(text.length <= AiAskContext.PROFILE_MAX)
+        val shown = text.lines().size - 1
+        assertTrue(text.lines().first(), text.lines().first().contains("${60 - shown} more omitted"))
+        assertTrue(text.lines().drop(1).all { it.startsWith("- 2026-12-27 upcoming: ") })
     }
 
     @Test
