@@ -10,8 +10,11 @@
  * 대신 Secret Manager 의 ASSISTANT_WRITE_KEY 하나만 인증 수단으로 쓰고, 맞으면
  *   - 계정은 ALLOWED_UID 한 명으로 고정
  *   - 날짜 문서는 users/{uid}/settlements/{yyyy-MM-dd} 하나
- *   - 건드리는 필드는 끼니 문자열(breakfast|lunch|dinner|snack)과 remark 뿐
+ *   - 건드리는 필드는 끼니 문자열(breakfast|lunch|dinner|snack), 운동 문자열(exercise),
+ *     그에 맞춘 hasExercise, 그리고 remark 뿐
  * 으로 범위를 못박는다. 다른 문서·컬렉션을 고르는 값은 본문에 있어도 400 으로 거절한다.
+ * 운동 칸은 meal: "exercise" 로 쓴다. 앱의 운동 칸과 같이 글을 저장할 때 hasExercise 를
+ * true 로 맞춘다(MainViewModel.updateField 의 hasExercise = text.isNotBlank()).
  *
  * 기존 문서가 있으면 merge 로 대상 끼니 글만 바꾼다. 이미 분석 결과가 있는 날이면
  * 그 결과(analysisResult·analysisDetail·칼로리)는 지우지 않고 그대로 둔다. 글만 새 내용이
@@ -32,6 +35,8 @@ if (admin.apps.length === 0) {
 const ALLOWED_UID = "SrHePU7wmTZf2NjpjyQLb7NPFZY2";
 
 const MEALS = ["breakfast", "lunch", "dinner", "snack"];
+/** meal 값으로 고를 수 있는 저장 대상 필드. 운동 칸도 같은 규칙(append/replace·길이 제한)으로 쓴다. */
+const WRITABLE_FIELDS = [...MEALS, "exercise"];
 const MODES = ["append", "replace"];
 const ALLOWED_KEYS = new Set(["date", "meal", "text", "items", "mode", "remark"]);
 
@@ -181,8 +186,8 @@ function parseMealWrite(rawBody, today) {
         date = rawBody.date;
     }
 
-    if (typeof rawBody.meal !== "string" || !MEALS.includes(rawBody.meal)) {
-        throw new RequestError("invalid_request", "meal must be one of breakfast, lunch, dinner, snack");
+    if (typeof rawBody.meal !== "string" || !WRITABLE_FIELDS.includes(rawBody.meal)) {
+        throw new RequestError("invalid_request", "meal must be one of breakfast, lunch, dinner, snack, exercise");
     }
     const meal = rawBody.meal;
 
@@ -267,19 +272,26 @@ async function handleAddMeal(req, res, deps = {}) {
             const exists = snap.exists === true;
             const current = exists ? (snap.data() || {}) : {};
 
-            const beforeMeal = typeof current[input.meal] === "string" ? current[input.meal] : "";
+            const field = input.meal;
+            const isExercise = field === "exercise";
+            const beforeMeal = typeof current[field] === "string" ? current[field] : "";
             const afterMeal = input.mode === "replace" ? input.entry : appendEntry(beforeMeal, input.entry);
             if (afterMeal.length > MAX_MEAL_CHARS) {
-                throw new RequestError("invalid_request", `${input.meal} would be too long (max ${MAX_MEAL_CHARS} chars)`);
+                throw new RequestError("invalid_request", `${field} would be too long (max ${MAX_MEAL_CHARS} chars)`);
             }
 
             const update = {};
             if (exists) {
-                update[input.meal] = afterMeal;
+                update[field] = afterMeal;
             } else {
                 Object.assign(update, NEW_RECORD_DEFAULTS, { tags: [], details: [] });
                 update.date = input.date;
-                update[input.meal] = afterMeal;
+                update[field] = afterMeal;
+            }
+            // 앱은 운동 칸 글을 저장할 때 hasExercise = text.isNotBlank() 로 맞춘다.
+            // 초안 기본값(false)과 기존 문서의 false 를 운동 글을 쓴 날에는 true 로 올린다.
+            if (isExercise) {
+                update.hasExercise = afterMeal.trim().length > 0;
             }
 
             const beforeRemark = typeof current.remark === "string" ? current.remark : "";
@@ -301,7 +313,7 @@ async function handleAddMeal(req, res, deps = {}) {
                 current.analysisDetail != null
             );
 
-            return { exists, beforeMeal, afterMeal, beforeRemark, afterRemark, analyzed, finalized: current.finalized === true };
+            return { exists, beforeMeal, afterMeal, beforeRemark, afterRemark, analyzed, finalized: current.finalized === true, hasExercise: isExercise ? update.hasExercise : null };
         });
 
         const needsReanalysis = result.exists && result.analyzed;
@@ -330,6 +342,7 @@ async function handleAddMeal(req, res, deps = {}) {
             message
         };
         if (input.remark) response.remark = result.afterRemark;
+        if (input.meal === "exercise") response.hasExercise = result.hasExercise === true;
         return res.status(200).json(response);
     } catch (error) {
         if (error instanceof RequestError) {
@@ -356,6 +369,7 @@ module.exports = {
     isValidDateString,
     ALLOWED_UID,
     MEALS,
+    WRITABLE_FIELDS,
     MAX_TEXT_CHARS,
     MAX_ITEMS,
     MAX_ITEM_CHARS,

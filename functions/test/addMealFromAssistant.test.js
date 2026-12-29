@@ -180,6 +180,9 @@ test("입력 검증 — 허용한 필드와 값만 받는다", async (t) => {
         ["끼니 없음", { date: "2026-12-29", text: "김밥" }],
         ["끼니 이름", { date: "2026-12-29", meal: "brunch", text: "김밥" }],
         ["끼니 숫자", { date: "2026-12-29", meal: 1, text: "김밥" }],
+        ["대상 이름 workout", { date: "2026-12-30", meal: "workout", text: "복싱" }],
+        ["운동에 허용하지 않은 필드 uid", { date: "2026-12-30", meal: "exercise", text: "복싱", uid: "other" }],
+        ["운동 text 없음", { date: "2026-12-30", meal: "exercise" }],
         ["text·items 둘 다 없음", { date: "2026-12-29", meal: "lunch" }],
         ["text 빈 문자열", { date: "2026-12-29", meal: "lunch", text: "   " }],
         ["text 숫자", { date: "2026-12-29", meal: "lunch", text: 123 }],
@@ -269,6 +272,7 @@ test("새 기록 — 분석 전 초안 상태로 만들고 지정한 끼니 글�
     assert.equal(d.snack, "");
     assert.equal(d.remark, "");
     assert.equal(d.exercise, "");
+    assert.equal(d.hasExercise, false);
     assert.equal(d.finalized, false);
     assert.equal(d.analyzing, false);
     assert.equal(d.analysisResult, "");
@@ -415,6 +419,113 @@ test("appendEntry 단위 규칙", () => {
     assert.equal(appendEntry("떡", "김밥"), "떡, 김밥");
     assert.equal(appendEntry("떡, ", "김밥"), "떡, 김밥");
     assert.equal(appendEntry("떡\n", "김밥"), "떡, 김밥");
+});
+
+test("운동 — meal: exercise 로 운동 칸을 새 기록에 쓰고 hasExercise 를 true 로 맞춘다", async () => {
+    const { res, db } = await call({ body: { date: "2026-12-30", meal: "exercise", text: "불독복싱 1시간" } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.meal, "exercise");
+    assert.equal(res.body.created, true);
+    assert.equal(res.body.before, "");
+    assert.equal(res.body.after, "불독복싱 1시간");
+    assert.equal(res.body.added, "불독복싱 1시간");
+    assert.equal(res.body.hasExercise, true);
+    assert.equal(res.body.needsReanalysis, false);
+    assert.equal(res.body.path, `users/${ALLOWED_UID}/settlements/2026-12-30`);
+
+    assert.equal(db.writes.length, 1);
+    assert.deepEqual(db.writes[0].options, { merge: true });
+    const d = db.writes[0].data;
+    assert.equal(d.exercise, "불독복싱 1시간");
+    assert.equal(d.hasExercise, true);
+    assert.equal(d.breakfast, "");
+    assert.equal(d.lunch, "");
+    assert.equal(d.dinner, "");
+    assert.equal(d.snack, "");
+    assert.equal(d.finalized, false);
+    assert.equal(d.analysisResult, "");
+    assert.equal(d.exerciseKcal, 0);
+    // 초안 기본값 29개 + date 뿐(운동 칸은 기본값 안에 있다)
+    assert.equal(Object.keys(d).length, 30);
+});
+
+test("운동 — 기존 기록에는 exercise 와 hasExercise 만 merge 로 바꾸고 다른 필드는 안 건드린다", async () => {
+    const existing = {
+        date: "2026-12-30",
+        breakfast: "프로틴밀",
+        lunch: "김밥",
+        dinner: "",
+        snack: "",
+        exercise: "달리기 30분",
+        remark: "",
+        hasExercise: false,
+        finalized: false,
+        analysisResult: "",
+        steps: 5000
+    };
+    const { res, db } = await call({ body: { date: "2026-12-30", meal: "exercise", text: "불독복싱 1시간" }, existing });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.created, false);
+    assert.equal(res.body.before, "달리기 30분");
+    assert.equal(res.body.after, "달리기 30분, 불독복싱 1시간");
+    assert.equal(res.body.hasExercise, true);
+    assert.equal(res.body.needsReanalysis, false);
+
+    assert.equal(db.writes.length, 1);
+    assert.deepEqual(db.writes[0].data, { exercise: "달리기 30분, 불독복싱 1시간", hasExercise: true });
+    assert.deepEqual(db.writes[0].options, { merge: true });
+    const stored = db.store.existing;
+    assert.equal(stored.breakfast, "프로틴밀");
+    assert.equal(stored.lunch, "김밥");
+    assert.equal(stored.steps, 5000);
+    assert.equal(stored.hasExercise, true);
+});
+
+test("운동 — mode: replace 는 운동 칸을 새 글로 바꾸고 hasExercise 는 true 로 유지한다", async () => {
+    const existing = { date: "2026-12-30", exercise: "달리기", hasExercise: true, finalized: false };
+    const { res, db } = await call({ body: { date: "2026-12-30", meal: "exercise", text: "수영 1시간", mode: "replace" }, existing });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.before, "달리기");
+    assert.equal(res.body.after, "수영 1시간");
+    assert.equal(res.body.hasExercise, true);
+    assert.deepEqual(db.writes[0].data, { exercise: "수영 1시간", hasExercise: true });
+});
+
+test("운동 — 이미 분석한 날에도 분석 결과는 두고 다시 분석이 필요하다고 알린다", async () => {
+    const existing = {
+        date: "2026-12-28",
+        exercise: "",
+        hasExercise: false,
+        finalized: true,
+        analysisResult: "📋 오늘의 영양 분석 리포트",
+        analysisDetail: { bmr: 1630, exercises: [] },
+        netCalories: -913,
+        exerciseKcal: 0
+    };
+    const { res, db } = await call({ body: { date: "2026-12-28", meal: "exercise", items: ["불독복싱", "러닝 30분"] }, existing });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.needsReanalysis, true);
+    assert.equal(res.body.finalized, true);
+    assert.equal(res.body.after, "불독복싱, 러닝 30분");
+    assert.equal(res.body.hasExercise, true);
+
+    assert.deepEqual(db.writes[0].data, { exercise: "불독복싱, 러닝 30분", hasExercise: true });
+    const stored = db.store.existing;
+    assert.equal(stored.analysisResult, "📋 오늘의 영양 분석 리포트");
+    assert.equal(stored.netCalories, -913);
+    assert.equal(stored.analysisDetail.bmr, 1630);
+    assert.equal(stored.finalized, true);
+    assert.equal(stored.exerciseKcal, 0);
+});
+
+test("운동 — 합친 결과가 상한을 넘으면 400, 아무것도 쓰지 않는다", async () => {
+    const existing = { date: "2026-12-30", exercise: "가".repeat(MAX_MEAL_CHARS - 10), hasExercise: true, finalized: false };
+    const { res, db } = await call({ body: { date: "2026-12-30", meal: "exercise", text: "나".repeat(20) }, existing });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.error, "invalid_request");
+    assert.equal(db.writes.length, 0);
+    assert.equal(db.store.existing.exercise.length, MAX_MEAL_CHARS - 10);
 });
 
 test("문서 경로는 항상 고정된 한 계정·settlements 아래다", async () => {
