@@ -535,7 +535,7 @@ fun DailyRecordScreen(
             kind = kind,
             busy = uiState.analyzing,
             favorites = remember(favorites, field) {
-                if (field == null) emptyList() else FavoriteRank.rankForField(favorites, field)
+                if (field == null) emptyList() else FavoriteRank.suggestions(favorites, field)
             },
             // 홈의 reanalyzeWith는 기록을 새로 불러와 다른 칸에 적던 글을 지운다. 여기서는 화면의 글 그대로 분석한다
             onReanalyze = { name, text ->
@@ -874,7 +874,7 @@ fun DailyRecordScreen(
                         if (!isReadOnly && favoriteKind != null) {
                             val source = if (favoriteKind == FavoriteItemEntity.KIND_MEAL) favoriteMeals else favoriteExercises
                             val ranked = remember(source, category.fieldName) {
-                                FavoriteRank.rankForField(source, category.fieldName)
+                                FavoriteRank.suggestions(source, category.fieldName)
                             }
                             val typing = focused && typingField == category.fieldName
                             LaunchedEffect(focused) {
