@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,7 +95,7 @@ fun FavoriteChipRow(
             if (item.isPinnedFor(field)) {
                 SuggestionChip(
                     onClick = { onChip(item) },
-                    label = { Text(item.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(item.insertText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     icon = {
                         Icon(
                             Icons.Default.Star,
@@ -112,7 +113,7 @@ fun FavoriteChipRow(
             } else {
                 SuggestionChip(
                     onClick = { onChip(item) },
-                    label = { Text(item.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(item.insertText, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = SuggestionChipDefaults.suggestionChipColors(
                         containerColor = if (onBand) MaterialTheme.colorScheme.background
                         else MaterialTheme.colorScheme.secondaryContainer,
@@ -160,7 +161,9 @@ fun FavoriteSheet(
     onInsert: (List<String>) -> Unit,
     onPin: (FavoriteItemEntity, Boolean) -> Unit,
     onHide: (FavoriteItemEntity) -> Unit,
-    onAdd: (String) -> Unit
+    onAdd: (String) -> Unit,
+    /** 정해 둔 칼로리를 지운다 */
+    onClearKcal: (FavoriteItemEntity) -> Unit
 ) {
     val isMeal = FavoriteItemEntity.kindOf(field) == FavoriteItemEntity.KIND_MEAL
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -342,7 +345,8 @@ fun FavoriteSheet(
                             onHide = {
                                 onHide(item)
                                 selected = selected - item.text
-                            }
+                            },
+                            onClearKcal = { onClearKcal(item) }
                         )
                         HorizontalDivider()
                     }
@@ -353,7 +357,8 @@ fun FavoriteSheet(
 
             Button(
                 onClick = {
-                    val chosen = selected
+                    // 고른 것은 이름으로 기억하고, 넣을 때 정해 둔 칼로리를 붙인다
+                    val chosen = selected.map { name -> items.firstOrNull { it.text == name }?.insertText ?: name }
                     close { onInsert(chosen) }
                 },
                 enabled = selected.isNotEmpty(),
@@ -377,7 +382,8 @@ private fun FavoriteRow(
     checked: Boolean,
     onToggle: () -> Unit,
     onPin: () -> Unit,
-    onHide: () -> Unit
+    onHide: () -> Unit,
+    onClearKcal: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -404,6 +410,21 @@ private fun FavoriteRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            item.myKcal?.let { kcal ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = listOf(stringResource(R.string.fav_my_kcal, kcal), item.myAmount)
+                            .filter { it.isNotBlank() }.joinToString(", "),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    TextButton(onClick = onClearKcal) { Text(stringResource(R.string.fav_my_kcal_clear)) }
+                }
+            }
         }
         IconButton(onClick = onPin) {
             Icon(

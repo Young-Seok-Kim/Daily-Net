@@ -57,12 +57,12 @@ fun InbodyListScreen(
     onAdd: () -> Unit,
     onTrend: () -> Unit
 ) {
-    val records by mainViewModel.inbodyRecords.collectAsState()
+    val records by mainViewModel.inbody.inbodyRecords.collectAsState()
 
     BackHandler(enabled = true) { onBack() }
 
     // 들어올 때마다 계정 쪽 이력을 한 번 맞춘다 (다른 기기에서 넣은 것이 보이도록)
-    LaunchedEffect(Unit) { mainViewModel.syncInbody() }
+    LaunchedEffect(Unit) { mainViewModel.inbody.syncInbody() }
 
     Scaffold(
         topBar = {

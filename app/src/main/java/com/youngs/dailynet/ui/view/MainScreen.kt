@@ -300,7 +300,7 @@ fun MainScreen(
     openedItem?.let { kind ->
         if (todayRecord != null) {
             val field = kind.inputField()
-            val favorites by (if (kind == ScaleKind.WORKOUT) mainViewModel.favoriteExercises else mainViewModel.favoriteMeals)
+            val favorites by (if (kind == ScaleKind.WORKOUT) mainViewModel.favorites.favoriteExercises else mainViewModel.favorites.favoriteMeals)
                 .collectAsState()
             val sheetActivity = LocalContext.current as? android.app.Activity
             val sheetScope = rememberCoroutineScope()

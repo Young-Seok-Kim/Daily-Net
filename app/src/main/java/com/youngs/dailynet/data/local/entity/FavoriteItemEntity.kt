@@ -42,8 +42,28 @@ data class FavoriteItemEntity(
      */
     val pinnedFields: String = "",
     /** 사용자가 ✕로 숨긴 항목. 어디에도 보이지 않지만, 같은 이름을 다시 추가하면 풀린다 */
-    val hidden: Boolean = false
+    val hidden: Boolean = false,
+
+    /**
+     * 사용자가 "다음에도 이 칼로리로 쓰기"로 정한 값. 정한 적 없으면 null.
+     *
+     * AI 추정이나 [averageKcal]은 절대 여기 넣지 않는다. 서버는 입력에 적힌 kcal을 그대로 믿으므로,
+     * 추정값을 넣으면 틀린 숫자가 매번 되돌아와 굳는다. 사람이 확인한 값만 들어온다.
+     */
+    val myKcal: Int? = null,
+    /** [myKcal]을 정할 때의 양("150g"). 같은 음식도 양이 다르면 칼로리가 다르므로 같이 적어 넣는다 */
+    val myAmount: String = ""
 ) {
+    /** 칩을 눌렀을 때 입력칸에 들어갈 글. 정해 둔 칼로리가 있으면 "그릭요거트 150g 120kcal" */
+    val insertText: String
+        get() {
+            val kcal = myKcal ?: return text
+            // 쉼표는 입력칸에서 항목을 가르는 문자라 뺀다
+            val amount = myAmount.replace(",", "").trim()
+            val named = if (amount.isEmpty() || text.contains(amount, ignoreCase = true)) text else "$text $amount"
+            return "$named ${kcal}kcal"
+        }
+
     /** 평균 kcal. 분석에 한 번도 안 나온(직접 추가한) 항목은 null */
     val averageKcal: Int?
         get() = if (kcalCount > 0) kcalSum / kcalCount else null
@@ -77,6 +97,15 @@ data class FavoriteItemEntity(
     companion object {
         const val KIND_MEAL = "meal"
         const val KIND_EXERCISE = "exercise"
+
+        /** 서버가 나눠 먹은 몫에 붙이는 "(1/4)"·"(60%)"와, 같은 메뉴를 합칠 때 붙이는 "×2" */
+        private val PARTIAL_NAME = Regex("""\((1/\d+|\d+%)\)\s*$|×\s*\d""")
+
+        /**
+         * 이 이름으로 칼로리를 기억해도 되는지. 몫이나 묶음 표시가 붙은 이름은 다시 넣으면
+         * 서버가 한 번 더 나누거나 곱할 수 있어 뺀다.
+         */
+        fun canKeepKcal(name: String): Boolean = name.isNotBlank() && !PARTIAL_NAME.containsMatchIn(name)
 
         /** 입력칸 이름 → 즐겨찾기 종류. 비고처럼 즐겨찾기가 없는 칸이면 null */
         fun kindOf(field: String): String? = when (field) {

@@ -29,8 +29,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // 변경 내역은 프로젝트 루트의 CHANGELOG.md 참고 (버전 올릴 때 거기에 기록)
-        versionCode = 96
-        versionName = "1.27.7"
+        versionCode = 97
+        versionName = "1.28.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -48,6 +48,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 컴퓨터마다 다른 기본 디버그 키 대신 릴리스와 같은 키를 쓴다. 그래야 어느 컴퓨터에서 빌드해도
+            // 폰의 앱 위에 기록을 지우지 않고 덮어쓸 수 있다. 키는 tools/setup_signing.py 로 받는다.
+            // 키가 없으면(CI 등) 기본 디버그 키로 떨어진다
+            if (keystoreProps.getProperty("storeFile") != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             // keystore.properties가 있을 때만 서명 (없으면 미서명 빌드로 떨어짐)
             if (keystoreProps.getProperty("storeFile") != null) {

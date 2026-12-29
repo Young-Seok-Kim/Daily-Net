@@ -104,7 +104,7 @@ fun InbodyTrendScreen(
     onOpen: (measuredAt: String) -> Unit
 ) {
     val context = LocalContext.current
-    val records by mainViewModel.inbodyRecords.collectAsState()   // 최신이 앞
+    val records by mainViewModel.inbody.inbodyRecords.collectAsState()   // 최신이 앞
     val colors = if (isSystemInDarkTheme()) DARK else LIGHT
 
     var hidden by remember { mutableStateOf(hiddenMetrics(context)) }
@@ -238,8 +238,8 @@ fun InbodyTrendScreen(
 
             if (BuildConfig.DEBUG) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { mainViewModel.insertInbodyDummy() }) { Text("더미 6건 넣기 (기기만)") }
-                    OutlinedButton(onClick = { mainViewModel.clearInbodyDummy() }) { Text("더미 지우기") }
+                    OutlinedButton(onClick = { mainViewModel.inbody.insertInbodyDummy() }) { Text("더미 6건 넣기 (기기만)") }
+                    OutlinedButton(onClick = { mainViewModel.inbody.clearInbodyDummy() }) { Text("더미 지우기") }
                 }
             }
 

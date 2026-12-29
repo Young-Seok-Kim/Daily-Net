@@ -85,11 +85,11 @@ fun InbodyEditScreen(
 ) {
     val context = LocalContext.current
     val userProfile by mainViewModel.userProfile.collectAsState()
-    val records by mainViewModel.inbodyRecords.collectAsState()
+    val records by mainViewModel.inbody.inbodyRecords.collectAsState()
     // BMI 대체 체중용. 측정 체중이 없으면 정산에 적은 최근 체중을 쓴다 (시작 몸무게는 그 다음)
     val dailyRecords by mainViewModel.allDailyRecord.collectAsState()
-    val photoProcessing by mainViewModel.inbodyPhotoProcessing.collectAsState()
-    val analyzingFor by mainViewModel.inbodyAnalyzingFor.collectAsState()
+    val photoProcessing by mainViewModel.inbody.inbodyPhotoProcessing.collectAsState()
+    val analyzingFor by mainViewModel.inbody.inbodyAnalyzingFor.collectAsState()
     val isNew = measuredAt.isBlank()
     val saved = if (isNew) null else records.firstOrNull { it.measuredAt == measuredAt }?.toData()
     val analyzing = !isNew && analyzingFor == measuredAt
@@ -160,14 +160,14 @@ fun InbodyEditScreen(
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) mainViewModel.extractInbodyFromPhoto(uri) { read -> if (read != null) load(read) }
+        if (uri != null) mainViewModel.inbody.extractInbodyFromPhoto(uri) { read -> if (read != null) load(read) }
     }
 
     if (cameraOpen) {
         MealCameraScreen(
             onCaptured = {
                 cameraOpen = false
-                mainViewModel.extractInbodyFromPhoto(MealPhoto.createTempImageUri(context)) { read ->
+                mainViewModel.inbody.extractInbodyFromPhoto(MealPhoto.createTempImageUri(context)) { read ->
                     if (read != null) load(read)
                 }
             },
@@ -212,7 +212,7 @@ fun InbodyEditScreen(
             primaryLabel = stringResource(R.string.delete),
             onPrimary = {
                 showDeleteConfirm = false
-                mainViewModel.deleteInbody(measuredAt) { ok -> if (ok) onBack() }
+                mainViewModel.inbody.deleteInbody(measuredAt) { ok -> if (ok) onBack() }
             },
             onDismiss = { showDeleteConfirm = false }
         )
@@ -326,7 +326,7 @@ fun InbodyEditScreen(
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Button(
-                    onClick = { mainViewModel.saveInbody(draft) { ok -> if (ok) onSaved(draft.measuredAt) } },
+                    onClick = { mainViewModel.inbody.saveInbody(draft) { ok -> if (ok) onSaved(draft.measuredAt) } },
                     enabled = draft.hasData && draft.measuredAt.isNotBlank() && !busy && userProfile != null
                 ) {
                     Text(stringResource(R.string.inbody_save_and_analyze))
@@ -383,7 +383,7 @@ fun InbodyEditScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedButton(onClick = { mainViewModel.analyzeInbody(measuredAt) }, enabled = !busy) {
+                    OutlinedButton(onClick = { mainViewModel.inbody.analyzeInbody(measuredAt) }, enabled = !busy) {
                         Text(stringResource(R.string.inbody_analyze_button))
                     }
                 }
@@ -416,7 +416,7 @@ fun InbodyEditScreen(
                             }
                         }
                     }
-                    OutlinedButton(onClick = { mainViewModel.analyzeInbody(measuredAt) }, enabled = !busy) {
+                    OutlinedButton(onClick = { mainViewModel.inbody.analyzeInbody(measuredAt) }, enabled = !busy) {
                         Text(stringResource(R.string.inbody_reanalyze_button))
                     }
                 }

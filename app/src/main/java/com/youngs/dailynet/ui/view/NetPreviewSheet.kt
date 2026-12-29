@@ -49,6 +49,7 @@ import com.youngs.dailynet.data.local.entity.FavoriteItemEntity
 import com.youngs.dailynet.data.model.AnalysisDetail
 import com.youngs.dailynet.ui.theme.DnDimens
 import com.youngs.dailynet.ui.theme.tabular
+import com.youngs.dailynet.ui.viewmodel.AiActions
 import com.youngs.dailynet.ui.viewmodel.MainViewModel
 import com.youngs.dailynet.util.FavoriteRank
 import com.youngs.dailynet.util.NetPreview
@@ -91,7 +92,7 @@ fun NetPreviewSheet(
     weight: Float,
     pastSports: List<NetPreview.Sport>,
     foods: List<FavoriteItemEntity>,
-    lookup: MainViewModel.PreviewLookupState,
+    lookup: AiActions.PreviewLookupState,
     onLookupSport: (String, (NetPreview.Sport) -> Unit) -> Unit,
     onLookupFood: (String, (PreviewFood) -> Unit) -> Unit,
     onDismiss: () -> Unit
@@ -112,7 +113,7 @@ fun NetPreviewSheet(
     val known = remember(foods, lookup.foods) {
         // 저장소는 순서 없이, 숨긴 것까지 준다. 많이 먹은 순으로 세우고 숨긴 것은 뺀다
         (lookup.foods + FavoriteRank.rankOverall(foods, "").mapNotNull { item ->
-            item.averageKcal?.takeIf { it > 0 }?.let { PreviewFood(item.text, it) }
+            (item.myKcal ?: item.averageKcal)?.takeIf { it > 0 }?.let { PreviewFood(item.text, it) }
         }).distinctBy { it.name }
     }
     // 앞에 안 나오는 것을 찾아 골랐으면 줄 끝에 묻히지 않게 앞으로 뺀다

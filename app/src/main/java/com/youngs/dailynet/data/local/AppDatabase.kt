@@ -38,7 +38,7 @@ import com.youngs.dailynet.data.local.entity.dao.UserProfileDao
         ExercisePassEntity::class,
         GoalEntity::class
     ],
-    version = 21, // 👈 goals에 알림 여부 추가 (MIGRATION_20_21)
+    version = 22, // 👈 favorites에 내가 정한 칼로리 추가 (MIGRATION_21_22)
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -334,5 +334,13 @@ val MIGRATION_19_20 = object : Migration(19, 20) {
 val MIGRATION_20_21 = object : Migration(20, 21) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE goals ADD COLUMN remind INTEGER NOT NULL DEFAULT 1")
+    }
+}
+
+/** favorites에 사용자가 정한 칼로리와 그때의 양(myKcal, myAmount). 기존 항목은 정한 적 없음(null) */
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE favorites ADD COLUMN myKcal INTEGER")
+        db.execSQL("ALTER TABLE favorites ADD COLUMN myAmount TEXT NOT NULL DEFAULT ''")
     }
 }

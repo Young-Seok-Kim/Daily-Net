@@ -187,9 +187,9 @@ private fun AiAskSheet(
     sheetState: SheetState,
     onDismiss: () -> Unit
 ) {
-    val messages by mainViewModel.aiMessages.collectAsState()
-    val asking by mainViewModel.aiAsking.collectAsState()
-    val quota by mainViewModel.aiQuota.collectAsState()
+    val messages by mainViewModel.ai.aiMessages.collectAsState()
+    val asking by mainViewModel.ai.aiAsking.collectAsState()
+    val quota by mainViewModel.ai.aiQuota.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val focus = LocalFocusManager.current
@@ -197,7 +197,7 @@ private fun AiAskSheet(
     fun send(question: String) {
         val text = question.trim()
         if (text.isEmpty() || asking) return
-        mainViewModel.askAiQuestion(screenType, screenTitle, contextData, text)
+        mainViewModel.ai.askAiQuestion(screenType, screenTitle, contextData, text)
         input = ""
         focus.clearFocus()
     }
@@ -320,12 +320,12 @@ private fun AiAskSheet(
                         dimmed = index < rememberedFrom,
                         // 오류 말풍선 중 마지막 것에만 "다시 시도"를 붙인다
                         canRetry = message.error && message === messages.lastOrNull() && !asking,
-                        onRetry = { mainViewModel.retryAiAsk() },
+                        onRetry = { mainViewModel.ai.retryAiAsk() },
                         gotoLabel = gotoScreen?.let { gotoLabelRes(it) }?.let { stringResource(it) },
                         onGoto = gotoScreen?.let { target ->
                             {
                                 onDismiss()
-                                mainViewModel.requestAiNavigation(target, message.navigateArg)
+                                mainViewModel.ai.requestAiNavigation(target, message.navigateArg)
                             }
                         }
                     )

@@ -207,8 +207,8 @@ fun DailyRecordScreen(
 
     // ── 입력 즐겨찾기 ─────────────────────────────────────────────
     // 칸 아래 칩 줄이 진입점이고, "더보기"를 누른 칸 이름을 기억해 그 칸의 시트를 띄운다.
-    val favoriteMeals by mainViewModel.favoriteMeals.collectAsState()
-    val favoriteExercises by mainViewModel.favoriteExercises.collectAsState()
+    val favoriteMeals by mainViewModel.favorites.favoriteMeals.collectAsState()
+    val favoriteExercises by mainViewModel.favorites.favoriteExercises.collectAsState()
     var favoriteSheetField by remember { mutableStateOf<String?>(null) }
 
     // 운동 추천 시트 (운동 칸 아래 "뭐 하지?")
@@ -230,13 +230,14 @@ fun DailyRecordScreen(
             fieldLabel = category?.let { stringResource(it.labelRes) } ?: field,
             items = if (isMeal) favoriteMeals else favoriteExercises,
             onDismiss = { favoriteSheetField = null },
-            onInsert = { mainViewModel.insertFavorites(field, it) },
-            onPin = { item, pinned -> mainViewModel.pinFavorite(item, field, pinned) },
-            onHide = { mainViewModel.hideFavorite(it) },
+            onInsert = { mainViewModel.favorites.insertFavorites(field, it) },
+            onPin = { item, pinned -> mainViewModel.favorites.pinFavorite(item, field, pinned) },
+            onHide = { mainViewModel.favorites.hideFavorite(it) },
             onAdd = { text ->
                 val kind = FavoriteItemEntity.kindOf(field) ?: return@FavoriteSheet
-                mainViewModel.addFavorite(kind, text)
-            }
+                mainViewModel.favorites.addFavorite(kind, text)
+            },
+            onClearKcal = { mainViewModel.favorites.clearMyKcal(it.text) }
         )
     }
 
@@ -508,7 +509,7 @@ fun DailyRecordScreen(
     var showNetPreview by rememberSaveable { mutableStateOf(false) }
     if (showNetPreview && scaleDetail != null) {
         val allRecords by mainViewModel.allDailyRecord.collectAsState()
-        val lookup by mainViewModel.previewLookup.collectAsState()
+        val lookup by mainViewModel.ai.previewLookup.collectAsState()
         NetPreviewSheet(
             detail = scaleDetail,
             // 체중을 안 잰 날은 분석이 쓴 것과 같은 이전 체중으로 센다
@@ -516,8 +517,8 @@ fun DailyRecordScreen(
             pastSports = remember(allRecords) { NetPreview.pastSports(allRecords) },
             foods = favoriteMeals,
             lookup = lookup,
-            onLookupSport = mainViewModel::lookupPreviewSport,
-            onLookupFood = mainViewModel::lookupPreviewFood,
+            onLookupSport = mainViewModel.ai::lookupPreviewSport,
+            onLookupFood = mainViewModel.ai::lookupPreviewFood,
             onDismiss = { showNetPreview = false }
         )
     }
@@ -895,8 +896,8 @@ fun DailyRecordScreen(
                                 onChip = {
                                     mainViewModel.updateField(
                                         category.fieldName,
-                                        if (typing) FavoriteRank.complete(typed, it.text)
-                                        else FavoriteRank.append(typed, it.text)
+                                        if (typing) FavoriteRank.complete(typed, it.insertText)
+                                        else FavoriteRank.append(typed, it.insertText)
                                     )
                                     typingField = null
                                 },
@@ -909,7 +910,7 @@ fun DailyRecordScreen(
                             if (uiState.date == mainViewModel.todayDate && !isReadOnly) {
                                 TextButton(
                                     onClick = {
-                                        mainViewModel.openExerciseSuggest(uiState.date, uiState.exercise)
+                                        mainViewModel.ai.openExerciseSuggest(uiState.date, uiState.exercise)
                                         showExerciseSuggest = true
                                     },
                                     enabled = !uiState.analyzing,
@@ -998,11 +999,22 @@ fun DailyRecordScreen(
         editTarget?.let { target ->
             EditKcalDialog(
                 target = target,
-                onConfirm = { kcal ->
-                    mainViewModel.updateItemKcal(target.section, target.index, kcal)
+                remembered = favoriteMeals.any { it.text == target.item.name.trim() && it.myKcal != null },
+                onConfirm = { kcal, remember ->
+                    // 체크만 하고 숫자는 그대로 둔 것이면 기록은 건드리지 않는다 ("수정됨"이 붙는다)
+                    val changed = kcal != target.item.kcal
+                    if (changed) mainViewModel.updateItemKcal(target.section, target.index, kcal)
+                    when (remember) {
+                        true -> mainViewModel.favorites.setMyKcal(target.item.name, target.item.amount, kcal)
+                        false -> mainViewModel.favorites.clearMyKcal(target.item.name)
+                        null -> Unit
+                    }
                     editTarget = null
+                    if (!changed && remember != true) return@EditKcalDialog
                     // 무엇을 얼마로 고쳤는지 한 줄로 알린다. AI 값이 없는 옛 기록은 "수정됨" 만
-                    val message = if (target.item.aiKcal > 0) {
+                    val message = if (remember == true) {
+                        context.getString(R.string.toast_kcal_remembered, kcal)
+                    } else if (target.item.aiKcal > 0) {
                         context.getString(R.string.report_edit_snackbar, target.item.aiKcal, kcal)
                     } else {
                         context.getString(R.string.toast_result_edited)

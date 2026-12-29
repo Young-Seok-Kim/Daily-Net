@@ -163,10 +163,10 @@ class MainActivity : ComponentActivity() {
 
                 // AI 말풍선의 "○○ 보기" 버튼. 시트가 어느 화면에 떠 있었든 ViewModel을 거쳐 여기로 온다.
                 // 받은 즉시 비워서 같은 요청이 화면을 다시 그릴 때 두 번 실행되지 않게 한다
-                val aiNavigation by mainViewModel.aiNavigation.collectAsState()
+                val aiNavigation by mainViewModel.ai.aiNavigation.collectAsState()
                 LaunchedEffect(aiNavigation) {
                     val target = aiNavigation ?: return@LaunchedEffect
-                    mainViewModel.consumeAiNavigation()
+                    mainViewModel.ai.consumeAiNavigation()
                     val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
                     val route = AiNavigation.resolve(
                         target, today, getWeekIdentifier(today).toString()
