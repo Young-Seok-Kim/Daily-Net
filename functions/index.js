@@ -25,3 +25,7 @@ exports.withdrawAccount = require("./withdraw").withdrawAccount;
 // 전역 AI 질문. 지금 보고 있는 화면(앱이 요약해 보낸 데이터)에 대해 묻는 짧은 대화를 답한다.
 // 분석 횟수는 소모하지 않고 따로 센다 (quota.reserveAiAsk).
 exports.askAiCoach = require("./askAiCoach").askAiCoach;
+
+// 어시스턴트가 사용자 대신 그날 식단 글을 적어 넣는다. 앱이 아니라 서버가 부르므로
+// Firebase ID 토큰 대신 시크릿 ASSISTANT_WRITE_KEY 로 보호한다 (addMealFromAssistant.js).
+exports.addMealFromAssistant = require("./addMealFromAssistant").addMealFromAssistant;
