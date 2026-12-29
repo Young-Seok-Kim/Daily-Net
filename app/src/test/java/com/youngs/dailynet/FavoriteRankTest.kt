@@ -20,11 +20,12 @@ class FavoriteRankTest {
         dinner: Int = 0,
         pinned: String = "",
         hidden: Boolean = false,
-        lastUsedAt: Long = 0L
+        lastUsedAt: Long = 0L,
+        myKcal: Int? = null
     ) = FavoriteItemEntity(
         kind = KIND_MEAL, text = text,
         useCount = lunch + dinner, lunchCount = lunch, dinnerCount = dinner,
-        pinnedFields = pinned, hidden = hidden, lastUsedAt = lastUsedAt
+        pinnedFields = pinned, hidden = hidden, lastUsedAt = lastUsedAt, myKcal = myKcal
     )
 
     @Test
@@ -42,6 +43,73 @@ class FavoriteRankTest {
         // 점심에서 고정한 건 저녁 칸에서는 고정이 아니다. 횟수대로 간다
         val dinner = FavoriteRank.rankForField(items, "dinner").map { it.text }
         assertEquals(listOf("샐러드", "현미밥", "김치찌개", "닭가슴살"), dinner)
+    }
+
+    @Test
+    fun `칼로리를 정해 둔 항목은 고정 바로 다음`() {
+        val items = listOf(
+            meal("현미밥", lunch = 9),
+            meal("프로틴밀", dinner = 1, myKcal = 120),
+            meal("닭가슴살", lunch = 1, pinned = "lunch")
+        )
+        val expected = listOf("닭가슴살", "프로틴밀", "현미밥")
+        assertEquals(expected, FavoriteRank.rankForField(items, "lunch").map { it.text })
+        assertEquals(expected, FavoriteRank.rankOverall(items, "lunch").map { it.text })
+    }
+
+    private fun suggested(vararg items: FavoriteItemEntity) =
+        FavoriteRank.suggestions(items.toList(), "lunch").map { it.text }
+
+    @Test
+    fun `거의 같은 이름은 추천에서 하나만 나온다`() {
+        // 띄어쓰기, 대소문자, 끝에 적힌 칼로리만 다르면 많이 쓴 것 하나
+        assertEquals(
+            listOf("프로틴밀 Active 250ml", "현미밥"),
+            suggested(
+                meal("프로틴밀 Active 250ml", lunch = 5), meal("현미밥", lunch = 4),
+                meal("프로틴밀 ACTIVE 250 ml", lunch = 3), meal("프로틴밀 active 250ml 120kcal", lunch = 1)
+            )
+        )
+        // 칼로리를 정해 둔 것이 있으면 횟수가 적어도 그것
+        assertEquals(
+            listOf("프로틴밀 250 ml"),
+            suggested(meal("프로틴밀 250ml", lunch = 9), meal("프로틴밀 250 ml", lunch = 1, myKcal = 120), meal("프로틴밀 250ml 160kcal", lunch = 2))
+        )
+        // 시트에는 다 나온다
+        assertEquals(2, FavoriteRank.rankForField(listOf(meal("밥 1공기"), meal("밥1공기")), "lunch").size)
+    }
+
+    @Test
+    fun `표기와 뒤에 덧붙은 양만 다른 실제 이름들을 묶는다`() {
+        val k = "켈로그 프로틴 그래놀라"
+        val names = listOf(
+            "$k 셰이크 초코맛 50g", "$k 셰이크 초코맛 100g", "$k 쉐이크 초코맛 50g", "$k 셰이크 초코맛 50g 2개 100g",
+            "$k 셰이크 초코맛 50g 206kcal", "$k 셰이크 초코맛 50g 206kcal 2개", "$k 셰이크 초코맛 50g 206kcal ×2", "$k 셰이크 초코맛 50g 50g"
+        )
+        val items = names.mapIndexed { i, name -> meal(name, lunch = 20 - i) }
+        assertEquals(names.take(2), suggested(*items.toTypedArray()))
+        // 쉐이크 쪽을 고정했으면 그것이 남는다
+        val pinned = items.map { if (it.text == names[2]) it.withPinned("lunch", true) else it }
+        assertEquals(listOf(names[2], names[1]), suggested(*pinned.toTypedArray()))
+        assertEquals(1, suggested(meal("프로틴밀 ACTIVE 초코 250ml", lunch = 2), meal("프로틴밀 액티브 초코 250 ml", lunch = 1)).size)
+        // 나눠 먹은 몫과 중량 뒤의 설명은 덧붙은 양이 아니다
+        assertEquals(3, suggested(meal("피자 250g", lunch = 3), meal("피자 250g (1/2)", lunch = 2), meal("피자 250g 치즈 추가", lunch = 1)).size)
+    }
+
+    @Test
+    fun `다른 음식일 수 있으면 묶지 않는다`() {
+        val different = arrayOf(meal("프로틴밀 초코", lunch = 4), meal("프로틴밀 저당 초코", lunch = 3), meal("프로틴밀 초코 250ml", lunch = 2), meal("프로틴밀 초코 500ml", lunch = 1))
+        assertEquals(different.map { it.text }, suggested(*different))
+        // 적힌 칼로리가 서로 다르면 칼로리마다 하나씩
+        assertEquals(
+            listOf("도시락 500kcal", "도시락 800kcal"),
+            suggested(meal("도시락 500kcal", lunch = 3), meal("도시락 800kcal", lunch = 2), meal("도시락 500 kcal", lunch = 1))
+        )
+        // 고정한 것은 비슷한 이름이 있어도 남는다
+        assertEquals(
+            listOf("밥 1공기", "밥1공기"),
+            suggested(meal("밥 1공기", lunch = 1, pinned = "lunch"), meal("밥1공기", lunch = 1, myKcal = 300))
+        )
     }
 
     @Test

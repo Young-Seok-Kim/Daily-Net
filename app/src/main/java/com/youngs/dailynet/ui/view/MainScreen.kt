@@ -321,7 +321,7 @@ fun MainScreen(
                 kind = kind,
                 busy = starting || analyzing,
                 favorites = remember(favorites, field) {
-                    if (field == null) emptyList() else FavoriteRank.rankForField(favorites, field)
+                    if (field == null) emptyList() else FavoriteRank.suggestions(favorites, field)
                 },
                 onReanalyze = { name, text ->
                     if (sheetActivity != null) {

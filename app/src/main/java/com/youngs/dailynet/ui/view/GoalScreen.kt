@@ -279,7 +279,7 @@ internal fun GoalEditSheet(
     // 끼니를 안 골랐으면 빈 문자열이다. 칸을 가리지 않고 자주 쓴 순으로 나온다
     val field = if (kind == GoalEntity.KIND_MEAL) meal else GoalEntity.KIND_EXERCISE
     val favorites = if (kind == GoalEntity.KIND_MEAL) meals else exercises
-    val ranked = remember(favorites, field) { FavoriteRank.rankForField(favorites, field) }
+    val ranked = remember(favorites, field) { FavoriteRank.suggestions(favorites, field) }
     val suggested = remember(ranked, text, typing) { if (typing) FavoriteRank.matching(ranked, text) else ranked }
 
     /** 추천으로 바뀐 글. 길이를 넘으면 항목이 중간에 잘리므로 넣지 않는다 */

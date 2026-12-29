@@ -37,7 +37,7 @@ object FavoriteRank {
     /**
      * [field] 칸에 보여줄 순서로 정렬한다. 숨긴 항목과 운동의 걸음 항목은 뺀다.
      *
-     * **그 칸에서** 고정한 항목이 먼저, 그 다음은 **그 칸에서 쓰인 횟수**가 많은 순이다.
+     * **그 칸에서** 고정한 항목, 칼로리를 정해 둔 항목, **그 칸에서 쓰인 횟수**가 많은 항목 순이다.
      * 점심에서 고정한 것은 아침 칸에서는 고정으로 치지 않는다. 점심 칸에는 점심에
      * 먹던 것이 먼저 나오고, 다른 끼니에서만 먹던 것은 뒤로 간다. 횟수가 같으면 전체 횟수,
      * 그래도 같으면 최근에 쓴 것이 앞이다.
@@ -46,21 +46,62 @@ object FavoriteRank {
         items.filter(::isShown)
             .sortedWith(
                 compareByDescending<FavoriteItemEntity> { it.isPinnedFor(field) }
+                    .thenByDescending { it.myKcal != null }
                     .thenByDescending { it.countFor(field) }
                     .thenByDescending { it.useCount }
                     .thenByDescending { it.lastUsedAt }
                     .thenBy { it.text }
             )
 
-    /** 시트의 "전체" 탭 순서. [field] 칸에서 고정한 것이 먼저, 그 다음은 끼니를 가리지 않고 많이 쓴 순 */
+    /** 시트의 "전체" 탭 순서. [field] 칸에서 고정한 것이 먼저, 그 다음은 칼로리를 정해 둔 것, 끼니를 가리지 않고 많이 쓴 순 */
     fun rankOverall(items: List<FavoriteItemEntity>, field: String): List<FavoriteItemEntity> =
         items.filter(::isShown)
             .sortedWith(
                 compareByDescending<FavoriteItemEntity> { it.isPinnedFor(field) }
+                    .thenByDescending { it.myKcal != null }
                     .thenByDescending { it.useCount }
                     .thenByDescending { it.lastUsedAt }
                     .thenBy { it.text }
             )
+
+    /** 이름에 적힌 칼로리. "프로틴밀 250ml 120kcal"의 120 */
+    private val WRITTEN_KCAL = Regex("""(\d[\d,]*(?:\.\d+)?)\s*kcal""", RegexOption.IGNORE_CASE)
+    private val KCAL_AT_END = Regex("""\s*\d[\d,]*(?:\.\d+)?\s*kcal$""", RegexOption.IGNORE_CASE)
+
+    /** 첫 중량 뒤에 개수·중량·칼로리만 더 붙은 이름. "셰이크 50g 2개 100g", "셰이크 50g 206kcal ×2" */
+    private val AFTER_WEIGHT = Regex(
+        """^(.*?\d(?:\.\d+)?\s*(?:kg|g|ml|l))(?:\s*(?:\d[\d,]*(?:\.\d+)?\s*(?:kcal|kg|g|ml|l|개|봉지|봉|캔|병|팩|컵|잔)|[×x]\s*\d+))+$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SPACES = Regex("""\s+""")
+
+    /** 입력칸 아래 추천. [rankForField]에서 거의 같은 이름을 하나로 묶는다. 묶인 것도 "더보기" 시트에는 다 나온다 */
+    fun suggestions(items: List<FavoriteItemEntity>, field: String): List<FavoriteItemEntity> =
+        foldSimilar(rankForField(items, field), field)
+
+    /** 같은 음식인지 견줄 이름. 띄어쓰기와 대소문자, 흔한 표기 차이, 첫 중량 뒤에 덧붙은 양을 지운다 */
+    private fun similarKey(text: String): String {
+        val name = text.trim()
+        val base = AFTER_WEIGHT.find(name)?.groupValues?.get(1) ?: name.replace(KCAL_AT_END, "")
+        return base.replace(SPACES, "").lowercase().replace("쉐", "셰").replace("액티브", "active")
+    }
+
+    /**
+     * [similarKey]가 같은 이름을 하나로 묶는다. "저당"처럼 말이 다르거나 첫 중량이 다르면 다른 항목이다.
+     *
+     * 고정했거나 칼로리를 정해 둔 것이 있으면 그것만, 없으면 맨 앞의 것만 남긴다. 다만 적힌 칼로리가 서로
+     * 다르면 어느 쪽이 맞는지 모르므로 칼로리마다 하나씩 남긴다.
+     */
+    private fun foldSimilar(ranked: List<FavoriteItemEntity>, field: String): List<FavoriteItemEntity> {
+        val kept = ranked.groupBy { similarKey(it.text) }
+            .values.flatMapTo(HashSet()) { same ->
+                val chosen = same.filter { it.isPinnedFor(field) || it.myKcal != null }
+                if (chosen.isNotEmpty()) return@flatMapTo chosen
+                val byKcal = same.groupBy { WRITTEN_KCAL.find(it.text.trim())?.groupValues?.get(1)?.replace(",", "") }
+                if (byKcal.keys.count { it != null } <= 1) same.take(1) else byKcal.values.map { it.first() }
+            }
+        return ranked.filter { it in kept }
+    }
 
     /**
      * 입력칸 텍스트 끝에 [item]을 ", "로 이어 붙인다.
