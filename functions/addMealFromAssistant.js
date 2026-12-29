@@ -178,9 +178,6 @@ function parseMealWrite(rawBody, today) {
         if (!isValidDateString(rawBody.date)) {
             throw new RequestError("invalid_request", "date must be a valid yyyy-MM-dd");
         }
-        if (rawBody.date > today) {
-            throw new RequestError("invalid_request", "date must not be in the future");
-        }
         date = rawBody.date;
     }
 

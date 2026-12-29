@@ -176,7 +176,6 @@ test("입력 검증 — 허용한 필드와 값만 받는다", async (t) => {
         ["날짜 숫자", { date: 20261229, meal: "lunch", text: "김밥" }],
         ["없는 날짜 2월 30일", { date: "2026-02-30", meal: "lunch", text: "김밥" }],
         ["날짜 범위 밖", { date: "1999-12-31", meal: "lunch", text: "김밥" }],
-        ["미래 날짜", { date: "2026-12-30", meal: "lunch", text: "김밥" }],
         ["경로가 섞인 날짜", { date: "2026-12-29/../x", meal: "lunch", text: "김밥" }],
         ["끼니 없음", { date: "2026-12-29", text: "김밥" }],
         ["끼니 이름", { date: "2026-12-29", meal: "brunch", text: "김밥" }],
@@ -229,6 +228,17 @@ test("날짜 — 없으면 한국 시간 오늘, 자정을 넘긴 UTC 도 한국
     assert.equal(isValidDateString("2024-02-29"), true); // 윤년
     assert.equal(isValidDateString("2026-02-29"), false);
     assert.equal(isValidDateString("2026-13-01"), false);
+});
+
+test("날짜 — 미래 날짜도 그 날짜 문서에 쓴다", async () => {
+    for (const date of ["2026-12-30", "2027-01-15"]) {
+        const { res, db } = await call({ body: { date, meal: "lunch", text: "김밥" } });
+        assert.equal(res.statusCode, 200, date);
+        assert.equal(res.body.date, date);
+        assert.equal(res.body.created, true);
+        assert.equal(db.writes.length, 1);
+        assert.equal(db.writes[0].path, `users/${ALLOWED_UID}/settlements/${date}`);
+    }
 });
 
 test("새 기록 — 분석 전 초안 상태로 만들고 지정한 끼니 글만 채운다", async () => {
