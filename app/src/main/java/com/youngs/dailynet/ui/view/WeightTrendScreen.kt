@@ -29,6 +29,8 @@ import com.youngs.dailynet.data.model.AiScreenTypes
 import com.youngs.dailynet.ui.theme.DnTheme
 import com.youngs.dailynet.data.model.DailyRecordModel
 import com.youngs.dailynet.ui.viewmodel.MainViewModel
+import com.youngs.dailynet.util.EnergyGap
+import java.time.LocalDate
 import java.util.Locale
 
 /**
@@ -141,6 +143,10 @@ fun WeightTrendScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
             WeightSummaryCard(shown)
+            Spacer(modifier = Modifier.height(12.dp))
+            // 표시 기간 설정과 무관하게 최근 기록으로 센다
+            val allRecords by mainViewModel.allDailyRecord.collectAsState()
+            EnergyGapNote(remember(allRecords) { EnergyGap.of(allRecords, LocalDate.now()) })
             Spacer(modifier = Modifier.height(12.dp))
 
             // 점을 한 번 누르면 여기에 그날 정보가 뜬다
@@ -312,6 +318,37 @@ internal fun WeightSummaryCard(shown: List<DailyRecordModel>) {
                 )
             }
         }
+    }
+}
+
+/** 계산한 몸무게 변화와 실제 변화를 견준 두세 줄. 기록이 모자라면 무엇이 더 필요한지 적는다 */
+@Composable
+internal fun EnergyGapNote(gap: EnergyGap.Result?) {
+    if (gap == null) {
+        Text(
+            text = stringResource(R.string.energy_gap_need, EnergyGap.MIN_SPAN_DAYS, EnergyGap.MIN_WEIGH_INS),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+    fun kg(value: Double) = String.format(Locale.getDefault(), "%+.1f kg", value)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.energy_gap_compare, gap.days, kg(gap.predictedKg), kg(gap.actualKg)),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = when {
+                gap.withinNoise -> stringResource(R.string.energy_gap_match)
+                gap.dailyGapKcal > 0 -> stringResource(R.string.energy_gap_more, gap.dailyGapKcal)
+                else -> stringResource(R.string.energy_gap_less, -gap.dailyGapKcal)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp)
+        )
     }
 }
 

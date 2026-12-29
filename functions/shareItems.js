@@ -22,6 +22,8 @@
  * 끼니 합계·탄단지도 그에 맞춰 보정한다.
  */
 
+const { splitItems } = require("./splitInput");
+
 const MEALS = ["breakfast", "lunch", "dinner", "snack"];
 
 /** 이름에 적힌 중량. kcalCheck의 WEIGHT와 같은 꼴 */
@@ -85,6 +87,36 @@ function scaleName(name, fraction) {
         });
 }
 
+/** 적힌 열량이 전체가 아니라 한 단위나 한 사람 값이라는 말. 이런 줄은 전체로 읽지 않는다 */
+const NOT_TOTAL_RE = /당|각각|각자|씩|몫|내가|나는|\bper\b|\beach\b|\bmy\b/i;
+
+/**
+ * 끼니 입력에서 "이 음식 전체가 몇 kcal"이라고 적힌 값들.
+ * 한 줄에 열량이 하나만 있고 "개당"·"내 몫" 같은 말이 없을 때만 전체로 본다.
+ */
+function statedTotals(text) {
+    return splitItems(text).flatMap((line) => {
+        const found = [...line.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*kcal/gi)];
+        if (found.length !== 1 || NOT_TOTAL_RE.test(line)) return [];
+        const kcal = Number(found[0][1].replace(/,/g, ""));
+        return kcal > 0 ? [kcal] : [];
+    });
+}
+
+/**
+ * 모델이 이미 나눠서 준 값이면 나누기 전 전체를, 아니면 null을 돌려준다.
+ *
+ * "치킨 1마리 1800kcal 3명이 나눠먹음"에 모델이 sharedBy: 3과 함께 600을 담는 일이 잦다.
+ * 그대로 두면 서버가 또 나눠 200이 된다 (2026-12-29 시험지에서 9번 중 4번).
+ * 전체가 적혀 있으면 [전체 × 몫]과 같은지로 가려낼 수 있다. 그 값이 다른 음식의 적힌
+ * 전체이기도 하면 어느 쪽인지 모르므로 손대지 않는다.
+ */
+function wholeBeforeShare(value, fraction, totals) {
+    const same = (a, b) => Math.abs(a - b) <= 1;
+    if (totals.some((t) => same(t, value))) return null;
+    return totals.find((t) => same(t * fraction, value)) ?? null;
+}
+
 /**
  * 항목 kcal을 서버 계산값으로 바꾼다. data를 직접 고친다.
  *
@@ -99,15 +131,17 @@ function scaleName(name, fraction) {
  * 판단 필드(units·unitKcal·sharedBy·myShare)는 쓰고 나서 지운다.
  * 앱은 {name, kcal}만 알면 된다.
  *
+ * @param inputs 끼니별 사용자 입력 글. 있으면 모델이 미리 나눈 값을 가려낸다 (wholeBeforeShare)
  * @returns 계산한 항목들의 로그 문자열 배열 (없으면 빈 배열)
  */
-function settleItemKcal(data) {
+function settleItemKcal(data, inputs = {}) {
     const logs = [];
 
     for (const meal of MEALS) {
         const items = data?.meals?.[meal];
         if (!Array.isArray(items) || items.length === 0) continue;
 
+        const totals = statedTotals(inputs[meal]);
         let before = 0;
         let after = 0;
 
@@ -158,6 +192,11 @@ function settleItemKcal(data) {
             let final = total;
             if (total > 0 && sharedBy >= 2) {
                 const fraction = ratio > 0 ? ratio : 1 / sharedBy;
+                const whole = wholeBeforeShare(total, fraction, totals);
+                if (whole !== null) {
+                    steps.push(`이미 나눈 값이라 적힌 전체로 = ${whole}`);
+                    total = whole;
+                }
                 final = Math.round(total * fraction);
                 const tag = ratio > 0 ? `${Math.round(ratio * 100)}%` : `1/${sharedBy}`;
                 steps.push(`${tag} = ${final}`);
@@ -186,4 +225,4 @@ function settleItemKcal(data) {
     return logs;
 }
 
-module.exports = { settleItemKcal };
+module.exports = { settleItemKcal, statedTotals };

@@ -24,7 +24,8 @@
         "firebase-debug.log",
         "firebase-debug.*.log",
         "*.local",
-        "test"
+        "test",
+        "bench"
       ]
     }
   ]

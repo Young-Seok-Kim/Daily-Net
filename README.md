@@ -148,7 +148,18 @@ AI는 Gemini를 씁니다. 앱은 AI 키를 갖지 않고 모든 분석은 서�
 |---|---|
 | `app/google-services.json` | Firebase 콘솔에서 받은 앱 설정 |
 | `local.properties` | `GOOGLE_WEB_CLIENT_ID=` 구글 로그인용 웹 클라이언트 ID (secrets-gradle-plugin이 BuildConfig로 넣음) |
-| `keystore.properties` | 릴리스 서명 키 경로·비밀번호·별칭. 없으면 서명 없이 빌드됨 |
+| `keystore.properties` | 스토어용 서명 키 경로·비밀번호·별칭. 없으면 릴리스가 서명 없이 빌드됨. 스토어 배포는 GitHub Actions가 하므로 보통은 필요 없음 |
+| `debug-keystore.properties` | 폰에 덮어쓸 디버그 빌드의 서명 키(스토어용과 다른 키). `python tools/setup_signing.py`가 만들어 줌. 없으면 그 컴퓨터의 기본 디버그 키로 빌드됨 |
+
+### 새 컴퓨터에서 시작하기 (한 번만)
+
+1. JDK 17 이상, Android SDK, Python 3, [GitHub CLI](https://cli.github.com)를 설치하고 `gh auth login`으로 로그인합니다.
+2. 저장소를 받고 작업 브랜치로 갑니다: `git clone https://github.com/Young-Seok-Kim/Daily-Net.git`, `git switch main_qa`
+3. 쓰던 컴퓨터에서 `app/google-services.json`과 `local.properties`를 같은 자리에 옮깁니다. `local.properties`의 `sdk.dir`은 새 컴퓨터의 SDK 경로로 고칩니다.
+4. `python tools/setup_signing.py`를 실행합니다. 비공개 저장소에서 디버그 서명 키를 받아 `debug-keystore.properties`를 만듭니다. (`python`이 없으면 `python3`)
+5. `./gradlew :app:assembleDebug`로 빌드하고, `app/build/outputs/apk/debug/`의 APK를 `adb install -r <APK 경로>`로 폰에 덮어씁니다.
+
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`이 나오면 서명 키가 다른 것입니다. 앱을 지우면 폰에만 있는 데이터가 사라지므로 지우지 말고 4번을 확인하십시오.
 
 ### 빌드
 
@@ -160,6 +171,19 @@ AI는 Gemini를 씁니다. 앱은 AI 키를 갖지 않고 모든 분석은 서�
 
 릴리스 빌드는 R8 난독화가 켜져 있습니다. Gson으로 JSON을 주고받는 모델 클래스는 `app/proguard-rules.pro`의
 keep 규칙에 들어 있어야 합니다. 빠뜨리면 디버그에서는 되고 스토어 빌드에서만 깨집니다.
+
+### 칼로리 정확도 시험
+
+프롬프트나 모델을 고치기 전후에 돌려 오차를 비교합니다. 답이 정해진 32문항을 운영과 같은 분석 코드로 채점합니다.
+
+```bash
+cd functions && npm ci
+npm run bench -- --dry                            # 모델을 부르지 않고 흐름만 확인
+GEMINI_API_KEY=... npm run bench                  # 채점하고 bench/results/에 저장
+GEMINI_API_KEY=... npm run bench -- --compare     # 직전 결과와 비교
+```
+
+한 번에 모델을 24번 이상 부르므로, 운영 키를 쓰면 하루 무료 한도를 나눠 씁니다.
 
 ### 서버(Cloud Functions) 배포
 

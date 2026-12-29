@@ -20,6 +20,16 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+/*
+ * 디버그 빌드용 키. 스토어용 키(keystore.properties)와 다른 키라 파일을 나눈다.
+ * 컴퓨터마다 다른 기본 디버그 키 대신 이 키로 서명해야, 어느 컴퓨터에서 빌드해도 폰의 앱 위에
+ * 기록을 지우지 않고 덮어쓸 수 있다. tools/setup_signing.py 가 받아 준다.
+ */
+val debugKeystoreProps = Properties().apply {
+    val f = rootProject.file("debug-keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.youngs.dailynet"
     compileSdk = 36
@@ -29,13 +39,22 @@ android {
         minSdk = 26
         targetSdk = 36
         // 변경 내역은 프로젝트 루트의 CHANGELOG.md 참고 (버전 올릴 때 거기에 기록)
-        versionCode = 96
-        versionName = "1.27.7"
+        versionCode = 97
+        versionName = "1.28.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
+        // 파일이 없으면(CI 등) 그 컴퓨터의 기본 디버그 키 그대로다
+        getByName("debug") {
+            debugKeystoreProps.getProperty("storeFile")?.let { path ->
+                storeFile = rootProject.file(path)
+                storePassword = debugKeystoreProps.getProperty("storePassword")
+                keyAlias = debugKeystoreProps.getProperty("keyAlias")
+                keyPassword = debugKeystoreProps.getProperty("keyPassword")
+            }
+        }
         create("release") {
             val storeFilePath = keystoreProps.getProperty("storeFile")
             if (storeFilePath != null) {

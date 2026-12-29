@@ -75,15 +75,16 @@ fun GoalScreen(
         mutableStateOf(if (startAdding) GoalEntity(id = "", date = today.toString()) else null)
     }
     editing?.let { target ->
-        val meals by mainViewModel.favoriteMeals.collectAsState()
-        val exercises by mainViewModel.favoriteExercises.collectAsState()
+        val meals by mainViewModel.favorites.favoriteMeals.collectAsState()
+        val exercises by mainViewModel.favorites.favoriteExercises.collectAsState()
         GoalEditSheet(
             initial = target,
             meals = meals,
             exercises = exercises,
-            onPin = mainViewModel::pinFavorite,
-            onHide = mainViewModel::hideFavorite,
-            onAddFavorite = mainViewModel::addFavorite,
+            onPin = mainViewModel.favorites::pinFavorite,
+            onHide = mainViewModel.favorites::hideFavorite,
+            onAddFavorite = mainViewModel.favorites::addFavorite,
+            onClearKcal = { mainViewModel.favorites.clearMyKcal(it.text) },
             onSave = { goal ->
                 mainViewModel.saveGoal(goal)
                 editing = null
@@ -261,6 +262,7 @@ internal fun GoalEditSheet(
     onPin: (FavoriteItemEntity, String, Boolean) -> Unit,
     onHide: (FavoriteItemEntity) -> Unit,
     onAddFavorite: (String, String) -> Unit,
+    onClearKcal: (FavoriteItemEntity) -> Unit,
     onSave: (GoalEntity) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
@@ -380,7 +382,7 @@ internal fun GoalEditSheet(
             FavoriteChipRow(
                 field = field,
                 items = suggested,
-                onChip = { insert(if (typing) FavoriteRank.complete(text, it.text) else FavoriteRank.append(text, it.text)) },
+                onChip = { insert(if (typing) FavoriteRank.complete(text, it.insertText) else FavoriteRank.append(text, it.insertText)) },
                 // 끼니를 안 골랐으면 고정할 칸이 없어 더보기를 두지 않는다
                 onMore = if (field.isEmpty()) null else ({ pickingMore = true }),
                 onBand = focused
@@ -445,7 +447,8 @@ internal fun GoalEditSheet(
             onInsert = { insert(FavoriteRank.appendAll(text, it)) },
             onPin = { item, pinned -> onPin(item, field, pinned) },
             onHide = onHide,
-            onAdd = { onAddFavorite(if (kind == GoalEntity.KIND_MEAL) FavoriteItemEntity.KIND_MEAL else FavoriteItemEntity.KIND_EXERCISE, it) }
+            onAdd = { onAddFavorite(if (kind == GoalEntity.KIND_MEAL) FavoriteItemEntity.KIND_MEAL else FavoriteItemEntity.KIND_EXERCISE, it) },
+            onClearKcal = onClearKcal
         )
     }
     if (pickingDate) {

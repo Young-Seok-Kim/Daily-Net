@@ -160,7 +160,7 @@ internal fun ScaleItemSheet(
                     FavoriteChipRow(
                         field = field,
                         items = if (busy) emptyList() else shown,
-                        onChip = { text = FavoriteRank.complete(text, it.text) },
+                        onChip = { text = FavoriteRank.complete(text, it.insertText) },
                         onMore = null,
                         onBand = focused
                     )

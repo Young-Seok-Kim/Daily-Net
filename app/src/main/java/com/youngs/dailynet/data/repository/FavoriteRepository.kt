@@ -121,6 +121,26 @@ class FavoriteRepository @Inject constructor(
         pushToCloud()
     }
 
+    /**
+     * 사용자가 확인한 칼로리를 메뉴에 붙인다. [kcal]이 null이면 지운다.
+     * 붙이면 숨겨 둔 항목도 다시 보인다. 다음에 쓰겠다고 한 것이 칩에 없으면 안 된다.
+     */
+    suspend fun setMyKcal(name: String, amount: String, kcal: Int?) {
+        val text = name.trim()
+        if (text.isEmpty()) return
+        val current = favoriteDao.get(KIND_MEAL, text)
+            ?: if (kcal == null) return
+            else FavoriteItemEntity(kind = KIND_MEAL, text = text, lastUsedAt = System.currentTimeMillis())
+        favoriteDao.upsert(
+            current.copy(
+                myKcal = kcal,
+                myAmount = if (kcal == null) "" else amount.trim(),
+                hidden = if (kcal == null) current.hidden else false
+            )
+        )
+        pushToCloud()
+    }
+
     // ── Firestore 동기화 ─────────────────────────────────────────
 
     private val cloudDoc

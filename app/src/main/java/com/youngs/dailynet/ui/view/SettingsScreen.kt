@@ -62,7 +62,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val userProfile by mainViewModel.userProfile.collectAsState()
-    val inbodyRecords by mainViewModel.inbodyRecords.collectAsState()
+    val inbodyRecords by mainViewModel.inbody.inbodyRecords.collectAsState()
 
     var showProfileEditDialog by remember { mutableStateOf(false) }
     var showAiContextSheet by remember { mutableStateOf(false) }
@@ -98,11 +98,11 @@ fun SettingsScreen(
     }
 
     // ── 구글 캘린더 연동 ──────────────────────────────────────────
-    var calendarEnabled by remember { mutableStateOf(mainViewModel.isCalendarSyncEnabled()) }
+    var calendarEnabled by remember { mutableStateOf(mainViewModel.calendar.isCalendarSyncEnabled()) }
     var calendarTitleByContent by remember {
-        mutableStateOf(mainViewModel.calendarTitleMode() != GoogleCalendarSync.TITLE_MODE_FIXED)
+        mutableStateOf(mainViewModel.calendar.calendarTitleMode() != GoogleCalendarSync.TITLE_MODE_FIXED)
     }
-    var calendarFixedTitle by remember { mutableStateOf(mainViewModel.calendarFixedTitle()) }
+    var calendarFixedTitle by remember { mutableStateOf(mainViewModel.calendar.calendarFixedTitle()) }
     var showCalendarTitleDialog by remember { mutableStateOf(false) }
     // "지금 동기화"를 눌렀는데 동의 화면부터 거쳐야 했던 경우. 동의가 끝나면 이어서 동기화한다.
     var syncAfterConsent by remember { mutableStateOf(false) }
@@ -118,14 +118,14 @@ fun SettingsScreen(
         }
         // 동의 뒤 캘린더를 만들고 확인하는 몇 초 동안 화면을 잠근다. 연달아 누르면 캘린더가 여러 개 생긴다.
         loadingMessage = calendarConnectingText
-        mainViewModel.finishCalendarConsent(result.data) { ok ->
+        mainViewModel.calendar.finishCalendarConsent(result.data) { ok ->
             loadingMessage = null
             calendarEnabled = ok
             if (ok && syncAfterConsent) {
                 syncAfterConsent = false
                 loadingMessage = calendarSyncingText
                 // 방금 승인됐으므로 동의 화면이 다시 뜰 일은 없다
-                mainViewModel.syncCalendarNow(onNeedsConsent = {}, onDone = { loadingMessage = null })
+                mainViewModel.calendar.syncCalendarNow(onNeedsConsent = {}, onDone = { loadingMessage = null })
             }
         }
     }
@@ -178,7 +178,7 @@ fun SettingsScreen(
             onPrimary = {
                 val title = draft.trim()
                 if (title.isNotEmpty()) {
-                    mainViewModel.setCalendarFixedTitle(title)
+                    mainViewModel.calendar.setCalendarFixedTitle(title)
                     calendarFixedTitle = title
                 }
                 showCalendarTitleDialog = false
@@ -430,14 +430,14 @@ fun SettingsScreen(
                         checked = calendarEnabled,
                         onCheckedChange = { wanted ->
                             if (!wanted) {
-                                mainViewModel.disableCalendarSync()
+                                mainViewModel.calendar.disableCalendarSync()
                                 calendarEnabled = false
                                 return@SettingsSwitchItem
                             }
                             // 켜는 순간 구글 동의 화면을 띄운다. 승인이 끝나야 스위치가 켜진다.
                             // 연결되는 몇 초 동안은 화면을 잠가 두 번 눌리지 않게 한다.
                             loadingMessage = calendarConnectingText
-                            mainViewModel.connectCalendar(
+                            mainViewModel.calendar.connectCalendar(
                                 onNeedsConsent = { pendingIntent ->
                                     loadingMessage = null
                                     launchCalendarConsent(pendingIntent)
@@ -458,7 +458,7 @@ fun SettingsScreen(
                         checked = calendarTitleByContent,
                         onCheckedChange = { byContent ->
                             calendarTitleByContent = byContent
-                            mainViewModel.setCalendarTitleMode(
+                            mainViewModel.calendar.setCalendarTitleMode(
                                 if (byContent) GoogleCalendarSync.TITLE_MODE_CONTENT
                                 else GoogleCalendarSync.TITLE_MODE_FIXED
                             )
@@ -473,7 +473,7 @@ fun SettingsScreen(
                     }
                     // 이용권을 띠로 넣을지 시작·종료일만 넣을지. 바꾸면 캘린더의 이용권 일정이 바로 다시 만들어진다
                     var passSpan by remember {
-                        mutableStateOf(mainViewModel.calendarPassMode() == GoogleCalendarSync.PASS_MODE_SPAN)
+                        mutableStateOf(mainViewModel.calendar.calendarPassMode() == GoogleCalendarSync.PASS_MODE_SPAN)
                     }
                     SettingsSwitchItem(
                         title = stringResource(R.string.settings_calendar_pass_span),
@@ -484,7 +484,7 @@ fun SettingsScreen(
                         checked = passSpan,
                         onCheckedChange = { span ->
                             passSpan = span
-                            mainViewModel.setCalendarPassMode(
+                            mainViewModel.calendar.setCalendarPassMode(
                                 if (span) GoogleCalendarSync.PASS_MODE_SPAN else GoogleCalendarSync.PASS_MODE_EDGES
                             )
                         }
@@ -496,7 +496,7 @@ fun SettingsScreen(
                         trailingIcon = Icons.Filled.Refresh,
                         onClick = {
                             loadingMessage = calendarSyncingText
-                            mainViewModel.syncCalendarNow(
+                            mainViewModel.calendar.syncCalendarNow(
                                 onNeedsConsent = { pendingIntent ->
                                     loadingMessage = null
                                     syncAfterConsent = true

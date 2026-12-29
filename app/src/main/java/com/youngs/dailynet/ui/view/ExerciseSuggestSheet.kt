@@ -40,7 +40,7 @@ import java.time.LocalDate
  * 종목을 적으면 그 종목의 구성을, 비우면 종목부터 골라 준다. 이미 한 운동이 있으면 추가 운동을 추천한다.
  * 추천은 버튼을 눌러야만 받는다. 시트를 여는 것만으로 AI 질문 횟수가 줄면 안 된다.
  *
- * 적은 종목·요구사항과 받은 추천·고른 항목은 [MainViewModel.exerciseSuggest]가 들고 있다. 그래서 시트를
+ * 적은 종목·요구사항과 받은 추천·고른 항목은 [AiActions.exerciseSuggest]가 들고 있다. 그래서 시트를
  * 닫았다 다시 열어도 남고, 아래로 쓸어 내리거나 바깥을 눌러도 닫히지 않는다("닫기"·뒤로가기로만 닫힌다).
  *
  * @param exercise 지금 운동 칸에 적힌 글
@@ -54,7 +54,7 @@ fun ExerciseSuggestSheet(
     contextData: String,
     onDismiss: () -> Unit
 ) {
-    val state by mainViewModel.exerciseSuggest.collectAsState()
+    val state by mainViewModel.ai.exerciseSuggest.collectAsState()
     var pickingDate by remember { mutableStateOf(false) }
     val askPermission = rememberGoalPermissionRequest()
     val focus = LocalFocusManager.current
@@ -80,7 +80,7 @@ fun ExerciseSuggestSheet(
         swipeDismissible = false,
         onPrimary = {
             hideKeyboard()
-            mainViewModel.suggestExercise(
+            mainViewModel.ai.suggestExercise(
                 sport = state.sport.trim(),
                 done = if (state.extra) exercise.trim() else "",
                 request = state.request.trim(),
@@ -92,19 +92,19 @@ fun ExerciseSuggestSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !state.extra,
-                    onClick = { mainViewModel.setExerciseSuggestExtra(false) },
+                    onClick = { mainViewModel.ai.setExerciseSuggestExtra(false) },
                     label = { Text(stringResource(R.string.suggest_mode_main)) }
                 )
                 FilterChip(
                     selected = state.extra,
-                    onClick = { mainViewModel.setExerciseSuggestExtra(true) },
+                    onClick = { mainViewModel.ai.setExerciseSuggestExtra(true) },
                     label = { Text(stringResource(R.string.suggest_mode_extra)) }
                 )
             }
         }
         FormField(
             value = state.sport,
-            onValueChange = { mainViewModel.updateExerciseSuggestSport(it) },
+            onValueChange = { mainViewModel.ai.updateExerciseSuggestSport(it) },
             label = stringResource(R.string.suggest_sport),
             hint = stringResource(R.string.suggest_sport_hint),
             singleLine = true,
@@ -115,7 +115,7 @@ fun ExerciseSuggestSheet(
                 FilterChip(
                     selected = state.sport == name,
                     onClick = {
-                        mainViewModel.updateExerciseSuggestSport(if (state.sport == name) "" else name)
+                        mainViewModel.ai.updateExerciseSuggestSport(if (state.sport == name) "" else name)
                     },
                     label = { Text(name) }
                 )
@@ -124,7 +124,7 @@ fun ExerciseSuggestSheet(
 
         FormField(
             value = state.request,
-            onValueChange = { mainViewModel.updateExerciseSuggestRequest(it) },
+            onValueChange = { mainViewModel.ai.updateExerciseSuggestRequest(it) },
             label = stringResource(R.string.suggest_request),
             hint = stringResource(R.string.suggest_request_hint),
             maxLines = 3,
@@ -149,10 +149,10 @@ fun ExerciseSuggestSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { mainViewModel.setExerciseSuggestPicked(item, !on) },
+                    .clickable { mainViewModel.ai.setExerciseSuggestPicked(item, !on) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = on, onCheckedChange = { mainViewModel.setExerciseSuggestPicked(item, it) })
+                Checkbox(checked = on, onCheckedChange = { mainViewModel.ai.setExerciseSuggestPicked(item, it) })
                 Text(item, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             }
         }
@@ -160,7 +160,7 @@ fun ExerciseSuggestSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = {
-                        mainViewModel.insertFavorites("exercise", chosen)
+                        mainViewModel.favorites.insertFavorites("exercise", chosen)
                         onDismiss()
                     },
                     enabled = chosen.isNotEmpty(),

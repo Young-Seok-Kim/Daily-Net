@@ -400,6 +400,11 @@
     <string name="weight_stat_max">최고</string>
     <string name="weight_stat_days">측정 일수</string>
     <string name="weight_stat_days_value">%1$d일</string>
+    <string name="energy_gap_compare">최근 %1$d일: 계산 %2$s, 실제 %3$s</string>
+    <string name="energy_gap_match">계산과 실제가 비슷하게 가고 있어요.</string>
+    <string name="energy_gap_more">몸무게로 보면 계산보다 하루 약 %1$d kcal 더 먹었거나 덜 썼어요. 빠뜨린 간식이나 양념이 있는지 확인해 보세요.</string>
+    <string name="energy_gap_less">몸무게로 보면 계산보다 하루 약 %1$d kcal 덜 먹었거나 더 썼어요. 평소 활동이 계산에 덜 들어갔을 수 있어요.</string>
+    <string name="energy_gap_need">%1$d일 넘는 기간에 몸무게를 %2$d번 이상 적고 정산을 꾸준히 하면, 계산과 실제 변화를 비교해 드려요.</string>
 
     <!-- 회원탈퇴 -->
     <string name="withdraw_final_title">정말 탈퇴할까요?</string>
@@ -457,6 +462,9 @@
     <string name="report_ai_kcal">AI 추정 %1$d kcal</string>
     <string name="edit_kcal_title">칼로리 수정</string>
     <string name="edit_kcal_label">kcal</string>
+    <string name="edit_kcal_remember">다음에도 이 칼로리로 쓰기</string>
+    <string name="edit_kcal_remember_note">입력칸 아래 추천을 누르면 칼로리도 함께 들어가요</string>
+    <string name="toast_kcal_remembered">다음부터 %1$d kcal로 넣을게요</string>
     <string name="toast_result_edited">고친 값으로 다시 계산했어요.</string>
     <string name="toast_result_edit_failed">수정 저장 실패: %1$s</string>
     <!-- 입력 즐겨찾기 (칸 아래 칩 줄 + 더보기 시트) -->
@@ -470,6 +478,8 @@
     <string name="fav_meta_with_kcal">%1$d회 · 평균 %2$d kcal</string>
     <string name="fav_meta_count">%1$d회</string>
     <string name="fav_meta_manual">직접 추가</string>
+    <string name="fav_my_kcal">내 칼로리 %1$d kcal</string>
+    <string name="fav_my_kcal_clear">지우기</string>
     <string name="fav_add_row">\"%1$s\" 추가</string>
     <string name="fav_insert_button">선택한 %1$d개 넣기</string>
     <string name="fav_empty">분석을 하면 자주 먹는 항목이 여기에 자동으로 쌓입니다. 위에 입력해 직접 추가할 수도 있습니다.</string>

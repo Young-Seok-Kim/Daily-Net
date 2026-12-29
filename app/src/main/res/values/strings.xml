@@ -402,6 +402,11 @@
     <string name="weight_stat_max">Highest</string>
     <string name="weight_stat_days">Days logged</string>
     <string name="weight_stat_days_value">%1$d days</string>
+    <string name="energy_gap_compare">Last %1$d days: estimated %2$s, actual %3$s</string>
+    <string name="energy_gap_match">Your estimate and your weight are moving together.</string>
+    <string name="energy_gap_more">Your weight suggests you ate about %1$d kcal a day more, or burned less, than estimated. Check for missed snacks or sauces.</string>
+    <string name="energy_gap_less">Your weight suggests you ate about %1$d kcal a day less, or burned more, than estimated. Everyday activity may be undercounted.</string>
+    <string name="energy_gap_need">Log your weight at least %2$d times over %1$d days or more, and your meals most days, to compare the estimate with your actual change.</string>
 
     <!-- Delete account -->
     <string name="withdraw_final_title">Delete your account?</string>
@@ -459,6 +464,9 @@
     <string name="report_ai_kcal">AI estimate %1$d kcal</string>
     <string name="edit_kcal_title">Edit calories</string>
     <string name="edit_kcal_label">kcal</string>
+    <string name="edit_kcal_remember">Use these calories next time</string>
+    <string name="edit_kcal_remember_note">Tapping the suggestion under the input adds the calories too</string>
+    <string name="toast_kcal_remembered">%1$d kcal will be used from now on</string>
     <string name="toast_result_edited">Recalculated with your value.</string>
     <string name="toast_result_edit_failed">Could not save the change: %1$s</string>
     <!-- 입력 즐겨찾기 (칸 아래 칩 줄 + 더보기 시트) -->
@@ -472,6 +480,8 @@
     <string name="fav_meta_with_kcal">%1$d times · avg %2$d kcal</string>
     <string name="fav_meta_count">%1$d times</string>
     <string name="fav_meta_manual">Added by you</string>
+    <string name="fav_my_kcal">My calories %1$d kcal</string>
+    <string name="fav_my_kcal_clear">Clear</string>
     <string name="fav_add_row">Add \"%1$s\"</string>
     <string name="fav_insert_button">Insert %1$d selected</string>
     <string name="fav_empty">Items you eat often will collect here after each analysis. Type above to add one yourself.</string>

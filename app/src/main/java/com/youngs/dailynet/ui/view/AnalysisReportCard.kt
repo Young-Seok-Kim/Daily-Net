@@ -1,9 +1,11 @@
 package com.youngs.dailynet.ui.view
 
 import com.youngs.dailynet.ui.theme.number
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,10 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.youngs.dailynet.R
+import com.youngs.dailynet.data.local.entity.FavoriteItemEntity
 import com.youngs.dailynet.data.model.AnalysisDetail
 import com.youngs.dailynet.data.model.AnalysisItem
 import com.youngs.dailynet.data.model.MacroSet
@@ -429,12 +433,18 @@ internal fun stripReportDecorations(text: String): String {
 @Composable
 fun EditKcalDialog(
     target: ReportEditTarget,
-    onConfirm: (Int) -> Unit,
+    /** 이 메뉴에 정해 둔 칼로리가 이미 있는지 */
+    remembered: Boolean,
+    /** 고친 값과, 다음에도 쓸지. 물어보지 않은 항목(운동, 나눠 먹은 몫)이면 null */
+    onConfirm: (Int, Boolean?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var text by remember(target) { mutableStateOf(target.item.kcal.toString()) }
     val parsed = text.trim().toIntOrNull()
     val valid = parsed != null && parsed >= 0
+    // 운동 소모는 서버가 체중과 강도로 다시 세므로 적어 둔 값을 쓰지 않는다. 메뉴에만 묻는다
+    val canRemember = target.section != ReportSection.EXERCISE && FavoriteItemEntity.canKeepKcal(target.item.name)
+    var remember by remember(target) { mutableStateOf(remembered) }
 
     // 항목 이름이 제목, AI 추정값이 본문(부제). 입력은 한 칸이라 content로 끼운다
     DnDialog(
@@ -443,7 +453,7 @@ fun EditKcalDialog(
         onDismiss = onDismiss,
         primaryLabel = stringResource(R.string.save),
         primaryEnabled = valid,
-        onPrimary = { parsed?.let(onConfirm) }
+        onPrimary = { parsed?.let { onConfirm(it, if (canRemember) remember else null) } }
     ) {
         FormField(
             value = text,
@@ -453,5 +463,24 @@ fun EditKcalDialog(
             keyboard = KeyboardType.Number,
             modifier = Modifier.fillMaxWidth()
         )
+        if (canRemember) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = remember, role = Role.Checkbox, onValueChange = { remember = it })
+                    .padding(vertical = 8.dp)
+            ) {
+                Checkbox(checked = remember, onCheckedChange = null)
+                Column(modifier = Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(R.string.edit_kcal_remember), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.edit_kcal_remember_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
