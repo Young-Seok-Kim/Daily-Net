@@ -20,6 +20,16 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+/*
+ * 디버그 빌드용 키. 스토어용 키(keystore.properties)와 다른 키라 파일을 나눈다.
+ * 컴퓨터마다 다른 기본 디버그 키 대신 이 키로 서명해야, 어느 컴퓨터에서 빌드해도 폰의 앱 위에
+ * 기록을 지우지 않고 덮어쓸 수 있다. tools/setup_signing.py 가 받아 준다.
+ */
+val debugKeystoreProps = Properties().apply {
+    val f = rootProject.file("debug-keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.youngs.dailynet"
     compileSdk = 36
@@ -36,6 +46,15 @@ android {
     }
 
     signingConfigs {
+        // 파일이 없으면(CI 등) 그 컴퓨터의 기본 디버그 키 그대로다
+        getByName("debug") {
+            debugKeystoreProps.getProperty("storeFile")?.let { path ->
+                storeFile = rootProject.file(path)
+                storePassword = debugKeystoreProps.getProperty("storePassword")
+                keyAlias = debugKeystoreProps.getProperty("keyAlias")
+                keyPassword = debugKeystoreProps.getProperty("keyPassword")
+            }
+        }
         create("release") {
             val storeFilePath = keystoreProps.getProperty("storeFile")
             if (storeFilePath != null) {
@@ -48,14 +67,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            // 컴퓨터마다 다른 기본 디버그 키 대신 릴리스와 같은 키를 쓴다. 그래야 어느 컴퓨터에서 빌드해도
-            // 폰의 앱 위에 기록을 지우지 않고 덮어쓸 수 있다. 키는 tools/setup_signing.py 로 받는다.
-            // 키가 없으면(CI 등) 기본 디버그 키로 떨어진다
-            if (keystoreProps.getProperty("storeFile") != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
-        }
         release {
             // keystore.properties가 있을 때만 서명 (없으면 미서명 빌드로 떨어짐)
             if (keystoreProps.getProperty("storeFile") != null) {

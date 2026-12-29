@@ -1,9 +1,10 @@
-"""이 컴퓨터에서 빌드한 앱을 늘 같은 키로 서명하게 한다. 컴퓨터마다 한 번만 돌리면 된다.
+"""이 컴퓨터의 디버그 빌드를 늘 같은 키로 서명하게 한다. 컴퓨터마다 한 번만 돌리면 된다.
 
     python tools/setup_signing.py            내 GitHub 계정의 비공개 저장소 jks에서 받는다
     python tools/setup_signing.py 계정/저장소
 
-키를 프로젝트 루트에 두고 keystore.properties를 만든다. 둘 다 .gitignore에 있어 커밋되지 않는다.
+키를 프로젝트 루트에 두고 debug-keystore.properties를 만든다. 둘 다 .gitignore에 있어 커밋되지 않는다.
+스토어용 키(keystore.properties)는 다른 키이고, 이 스크립트는 건드리지 않는다.
 이 저장소는 공개이므로 키와 비밀번호는 어떤 형태로도 여기에 올리지 않는다.
 
 필요한 것: gh(로그인된 상태), keytool(JDK에 들어 있다)
@@ -76,9 +77,9 @@ def write_private(path, data):
 
 
 def main():
-    props = ROOT / "keystore.properties"
+    props = ROOT / "debug-keystore.properties"
     if props.exists():
-        sys.exit("keystore.properties가 이미 있습니다. 다시 받으려면 그 파일을 지우고 돌리세요")
+        sys.exit("debug-keystore.properties가 이미 있습니다. 다시 받으려면 그 파일을 지우고 돌리세요")
     tool = keytool()
     repo = sys.argv[1] if len(sys.argv) > 1 else gh("user", "-q", ".login").decode().strip() + "/jks"
     names = [f["name"] for f in json.loads(gh(f"repos/{repo}/contents"))]
@@ -101,7 +102,7 @@ def main():
 
     values = {"storeFile": store.name, "storePassword": password, "keyAlias": alias, "keyPassword": password}
     write_private(props, "".join(f"{k}={escape(v)}\n" for k, v in values.items()).encode("ascii"))
-    print(f"준비됐습니다. 이제 디버그와 릴리스 빌드가 모두 {store.name}로 서명됩니다")
+    print(f"준비됐습니다. 이제 디버그 빌드가 {store.name}로 서명됩니다")
 
 
 if __name__ == "__main__":

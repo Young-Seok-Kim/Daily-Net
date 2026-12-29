@@ -28,7 +28,7 @@
 - **계산과 실제 비교** (`util/EnergyGap.kt`, 몸무게 추이) — 최근 28일의 순칼로리로 계산한 변화와 몸무게 기울기를 견줘 하루 차이를 알린다. 안내만 하고 기초대사량·정산 값은 고치지 않는다. 14일 이상, 5번 이상 재고 70% 이상 정산했을 때만 나온다. 100 kcal이나 몸무게 변동 폭보다 작은 차이는 맞는 것으로 본다.
 - **`MainViewModel` 나누기** — 즐겨찾기·인바디·AI·캘린더를 `FavoriteActions`·`InbodyActions`·`AiActions`·`CalendarActions`로 옮겼다. 화면은 `mainViewModel.favorites.…`처럼 부른다. 동작은 그대로다.
 - **칼로리 정확도 시험지** (`functions/bench`, `npm run bench`) — 답이 정해진 32문항으로 운영과 같은 `analyzeDiet` 코드를 돌려 오차·치우침·흔들림을 잰다. 배포에는 올라가지 않는다.
-- **디버그 빌드도 릴리스와 같은 키로 서명** (`app/build.gradle.kts`, `tools/setup_signing.py`) — 컴퓨터마다 디버그 키가 달라 폰의 앱을 덮어쓸 수 없었다. 스크립트가 본인 GitHub의 비공개 저장소에서 키를 받아 `keystore.properties`를 만든다. 키는 이 저장소에 올리지 않는다.
+- **디버그 빌드를 어느 컴퓨터에서나 같은 키로 서명** (`app/build.gradle.kts`, `tools/setup_signing.py`) — 컴퓨터마다 디버그 키가 달라 폰의 앱을 덮어쓸 수 없었다. 스크립트가 본인 GitHub의 비공개 저장소에서 키를 받아 `debug-keystore.properties`를 만든다. 스토어용 키(`keystore.properties`)와는 다른 키다. 키는 이 저장소에 올리지 않는다.
 - 유닛 테스트 244개(`./gradlew testDebugUnitTest`), 서버 테스트 492개 통과.
 
 ---
