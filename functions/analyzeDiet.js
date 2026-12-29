@@ -357,7 +357,7 @@ ${remarkBlock}${remarkShareBlock}
 
         // 개수 곱셈과 나눠 먹은 몫 나눗셈은 서버가 한다.
         // 모델은 한 단위 열량·개수·사람 수만 담는다 (shareItems.js 참고)
-        const calcLog = [...remarkCalcLog, ...settleItemKcal(data)];
+        const calcLog = [...remarkCalcLog, ...settleItemKcal(data, { breakfast, lunch, dinner, snack })];
 
         // 모델이 "코카콜라 2개"를 같은 이름 두 줄로 쪼개 놓는 일이 잦다.
         // 합계는 맞지만 리포트에 같은 메뉴가 두 번 뜨므로 한 줄로 합친다.

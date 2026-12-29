@@ -9,7 +9,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { settleItemKcal } = require("../shareItems");
+const { settleItemKcal, statedTotals } = require("../shareItems");
 
 /** 치킨 사례 그대로: 4명이서 2마리(한 마리 2100kcal). 모델의 kcal 칸은 곱셈이 빠진 2400 */
 function chickenData() {
@@ -331,4 +331,45 @@ test("settleItemKcal - units가 이름의 개수와 어긋나면 이름을 믿�
         assert.equal(data.meals.dinner[0].kcal, 1050);
         assert.equal(data.meals.dinner[0].name, "치킨 0.5마리 500g (1/4)");
     });
+});
+
+test("settleItemKcal - 모델이 이미 나눈 값은 또 나누지 않는다", async (t) => {
+    const settle = (item, input, macros) => {
+        const data = { meals: { dinner: [item] }, calories: {}, macros: { dinner: macros || {} } };
+        settleItemKcal(data, { dinner: input });
+        return { kcal: data.meals.dinner[0].kcal, macros: data.macros.dinner };
+    };
+    const chicken = "치킨 1마리 1800kcal 3명이 나눠먹음";
+
+    await t.test("나눠서 준 값도 전체를 준 값도 같은 몫이 된다", () => {
+        assert.equal(settle({ name: "치킨 1마리", kcal: 600, sharedBy: 3 }, chicken).kcal, 600);
+        assert.equal(settle({ name: "치킨 1마리", kcal: 1800, sharedBy: 3 }, chicken).kcal, 600);
+    });
+    await t.test("한 단위 열량으로 나눠서 줘도 알아본다", () => {
+        assert.equal(settle({ name: "치킨 1마리", kcal: 600, units: 1, unitKcal: 600, sharedBy: 3 }, chicken).kcal, 600);
+    });
+    await t.test("쉼표가 든 숫자, 반올림한 몫, 똑같지 않은 몫", () => {
+        assert.equal(settle({ name: "피자", kcal: 333, sharedBy: 3 }, "피자 1,000kcal 셋이 나눠먹음").kcal, 333);
+        assert.equal(settle({ name: "피자", kcal: 1200, sharedBy: 2, myShare: 0.6 }, "피자 2000kcal 둘이 먹고 내가 더").kcal, 720);
+        assert.equal(settle({ name: "피자", kcal: 1200, sharedBy: 2, myShare: 0.6 }, "피자 2000kcal 둘이 6:4로 나눠먹음").kcal, 1200);
+    });
+    await t.test("탄단지는 이미 몫이므로 줄이지 않는다", () => {
+        const { macros } = settle({ name: "치킨", kcal: 600, sharedBy: 3 }, chicken, { carb: 30, protein: 60, fat: 27 });
+        assert.deepEqual(macros, { carb: 30, protein: 60, fat: 27 });
+    });
+    await t.test("적힌 열량이 없으면 예전처럼 나눈다", () => {
+        assert.equal(settle({ name: "치킨 1마리", kcal: 1800, sharedBy: 3 }, "치킨 1마리 3명이 나눠먹음").kcal, 600);
+        assert.equal(settle({ name: "치킨 1마리", kcal: 1800, sharedBy: 3 }, undefined).kcal, 600);
+    });
+    await t.test("다른 음식의 적힌 전체와 같으면 그 음식으로 보고 나눈다", () => {
+        assert.equal(settle({ name: "만두", kcal: 600, sharedBy: 3 }, "치킨 1800kcal 셋이, 만두 600kcal 셋이").kcal, 200);
+    });
+});
+
+test("statedTotals - 전체라고 볼 수 있는 열량만 읽는다", () => {
+    assert.deepEqual(statedTotals("치킨 1,800kcal 셋이 나눠먹음, 밥"), [1800]);
+    assert.deepEqual(statedTotals("초코바 3개 (개당 39g 171kcal)"), []);
+    assert.deepEqual(statedTotals("치킨 셋이 먹고 내 몫 600kcal"), []);
+    assert.deepEqual(statedTotals("1인당 500kcal 피자 넷이"), []);
+    assert.deepEqual(statedTotals(undefined), []);
 });
